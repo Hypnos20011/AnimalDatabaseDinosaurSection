@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AdminKeyService, AdminRole } from '../admin/admin-key.service';
 import {
@@ -25,7 +25,8 @@ import {
 import { Dinosaur, DinosaurImage, FactSource } from '../dinosaur-model/dinosaur.model';
 import { apiErrorMessage } from '../shared/api-error';
 import { CommonsPhotoCandidate } from '../shared/commons-candidate.model';
-import { ConfirmDialog } from '../shared/confirm-dialog/confirm-dialog';
+import { ConfirmDialog } from '../shared-form/confirm-dialog/confirm-dialog';
+import { MeasurementRangeFields } from '../shared-form/measurement-range-fields/measurement-range-fields';
 import { DinosaurService } from '../shared/dinosaur.service';
 import { photoKeys } from '../shared/photo-identity';
 import { splitProfile } from '../shared/profile';
@@ -36,15 +37,15 @@ import {
   MeasurementKind,
   MeasurementUnit,
   toCanonical,
-} from '../shared/unit-conversion';
-import { CommonsPhotoPicker } from './commons-photo-picker/commons-photo-picker';
+} from '../shared-form/unit-conversion';
+import { CommonsPhotoPicker } from '../shared-form/commons-photo-picker/commons-photo-picker';
 import {
   DinosaurImportDraft,
   DinosaurTextDraft,
   DinosaurTrustedSuggestion,
   ExtinctAnimalFormService,
 } from './dinosaur-form.service';
-import { imageDragAutoScrollDelta } from './image-drag-auto-scroll';
+import { imageDragAutoScrollDelta } from '../shared-form/image-drag-auto-scroll';
 import { checkDinosaurPlausibility } from './dinosaur-plausibility';
 import {
   DinosaurFormErrors,
@@ -55,9 +56,13 @@ import {
 
 @Component({
   selector: 'app-dinosaur-form',
-  imports: [ReactiveFormsModule, RouterLink, ConfirmDialog, CommonsPhotoPicker],
+  imports: [ReactiveFormsModule, RouterLink, ConfirmDialog, CommonsPhotoPicker, MeasurementRangeFields],
   templateUrl: './dinosaur-form.html',
-  styleUrls: ['./dinosaur-form.css', './dinosaur-form-controls.css', './dinosaur-form-range.css'],
+  styleUrls: [
+    '../shared-form/animal-form.css',
+    '../shared-form/animal-form-controls.css',
+    '../shared-form/animal-form-range.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DinosaurForm {
@@ -78,6 +83,14 @@ export class DinosaurForm {
   protected readonly shouldShowScientificName = shouldShowScientificName;
   protected readonly lengthUnits: MeasurementUnit[] = ['mm', 'cm', 'm'];
   protected readonly weightUnits: MeasurementUnit[] = ['g', 'kg'];
+
+  protected measurementControl(name: string): FormControl {
+    return this.form.get(name) as FormControl;
+  }
+
+  protected measurementUnitOptions(units: MeasurementUnit[]) {
+    return units.map((value) => ({ value, label: value }));
+  }
 
   readonly form = this.formBuilder.nonNullable.group({
     commonName: '',

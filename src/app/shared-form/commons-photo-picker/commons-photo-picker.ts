@@ -15,7 +15,7 @@ import type {
   CommonsPhotoCandidate,
   CommonsPhotoCandidatesResponse,
   PhotoSource,
-} from '../../shared/commons-candidate.model';
+} from '../commons-candidate.model';
 import { apiErrorMessage } from '../../shared/api-error';
 import { CommonsPhotosService } from '../../shared/commons-photos.service';
 import { isRateLimited, rateLimitMessage } from '../../shared/rate-limit';
@@ -23,6 +23,7 @@ import { LOW_RESOLUTION_WIDTH, photoKeys } from '../../shared/photo-identity';
 
 @Component({
   selector: 'app-commons-photo-picker',
+  standalone: true,
   templateUrl: './commons-photo-picker.html',
   styleUrls: ['./commons-photo-picker.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
