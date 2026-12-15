@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   CommonsPhotoCandidate,
   CommonsPhotoCandidatesResponse,
-} from '../../shared/commons-candidate.model';
+} from '../commons-candidate.model';
 import { CommonsPhotosService } from '../../shared/commons-photos.service';
 import { photoKeys } from '../../shared/photo-identity';
 import { CommonsPhotoPicker } from './commons-photo-picker';

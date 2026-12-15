@@ -1,7 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { CommonsPhotoCandidatesResponse, PhotoSource } from './commons-candidate.model';
+import type {
+  CommonsPhotoCandidatesResponse,
+  PhotoSource,
+} from '../shared-form/commons-candidate.model';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })

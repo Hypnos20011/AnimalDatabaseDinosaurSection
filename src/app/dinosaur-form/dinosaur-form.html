@@ -194,25 +194,15 @@
         <div class="form-section-content">
           <div class="range span-all">
             <span>Length</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="min"
-              formControlName="lengthMin"
-              aria-label="Length minimum"
+            <app-measurement-range-fields
+              [minControl]="measurementControl('lengthMin')"
+              [maxControl]="measurementControl('lengthMax')"
+              [unitControl]="measurementControl('lengthUnit')"
+              [unitOptions]="measurementUnitOptions(lengthUnits)"
+              minLabel="Length minimum"
+              maxLabel="Length maximum"
+              unitLabel="Length unit"
             />
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="max"
-              formControlName="lengthMax"
-              aria-label="Length maximum"
-            />
-            <select formControlName="lengthUnit" aria-label="Length unit">
-              @for (unit of lengthUnits; track unit) {
-                <option [value]="unit">{{ unit }}</option>
-              }
-            </select>
             <label class="checkbox">
               <input
                 type="checkbox"
@@ -227,25 +217,15 @@
           }
           <div class="range span-all">
             <span>Height</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="min"
-              formControlName="heightMin"
-              aria-label="Height minimum"
+            <app-measurement-range-fields
+              [minControl]="measurementControl('heightMin')"
+              [maxControl]="measurementControl('heightMax')"
+              [unitControl]="measurementControl('heightUnit')"
+              [unitOptions]="measurementUnitOptions(lengthUnits)"
+              minLabel="Height minimum"
+              maxLabel="Height maximum"
+              unitLabel="Height unit"
             />
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="max"
-              formControlName="heightMax"
-              aria-label="Height maximum"
-            />
-            <select formControlName="heightUnit" aria-label="Height unit">
-              @for (unit of lengthUnits; track unit) {
-                <option [value]="unit">{{ unit }}</option>
-              }
-            </select>
             <label class="checkbox">
               <input
                 type="checkbox"
@@ -260,25 +240,15 @@
           }
           <div class="range span-all">
             <span>Weight</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="min"
-              formControlName="weightMin"
-              aria-label="Weight minimum"
+            <app-measurement-range-fields
+              [minControl]="measurementControl('weightMin')"
+              [maxControl]="measurementControl('weightMax')"
+              [unitControl]="measurementControl('weightUnit')"
+              [unitOptions]="measurementUnitOptions(weightUnits)"
+              minLabel="Weight minimum"
+              maxLabel="Weight maximum"
+              unitLabel="Weight unit"
             />
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="max"
-              formControlName="weightMax"
-              aria-label="Weight maximum"
-            />
-            <select formControlName="weightUnit" aria-label="Weight unit">
-              @for (unit of weightUnits; track unit) {
-                <option [value]="unit">{{ unit }}</option>
-              }
-            </select>
             <label class="checkbox">
               <input
                 type="checkbox"
@@ -293,25 +263,15 @@
           }
           <div class="range span-all">
             <span>Wingspan</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="min"
-              formControlName="wingspanMin"
-              aria-label="Wingspan minimum"
+            <app-measurement-range-fields
+              [minControl]="measurementControl('wingspanMin')"
+              [maxControl]="measurementControl('wingspanMax')"
+              [unitControl]="measurementControl('wingspanUnit')"
+              [unitOptions]="measurementUnitOptions(lengthUnits)"
+              minLabel="Wingspan minimum"
+              maxLabel="Wingspan maximum"
+              unitLabel="Wingspan unit"
             />
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="max"
-              formControlName="wingspanMax"
-              aria-label="Wingspan maximum"
-            />
-            <select formControlName="wingspanUnit" aria-label="Wingspan unit">
-              @for (unit of lengthUnits; track unit) {
-                <option [value]="unit">{{ unit }}</option>
-              }
-            </select>
             <label class="checkbox">
               <input
                 type="checkbox"
@@ -326,19 +286,11 @@
           }
           <div class="range span-all">
             <span>Lived (million years ago)</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="min"
-              formControlName="livedMin"
-              aria-label="Lived minimum"
-            />
-            <input
-              type="text"
-              inputmode="decimal"
-              placeholder="max"
-              formControlName="livedMax"
-              aria-label="Lived maximum"
+            <app-measurement-range-fields
+              [minControl]="measurementControl('livedMin')"
+              [maxControl]="measurementControl('livedMax')"
+              minLabel="Lived minimum"
+              maxLabel="Lived maximum"
             />
             <label class="checkbox">
               <input
