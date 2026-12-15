@@ -19,6 +19,8 @@
       <a class="nav-link" href="/#habitats">Habitats</a>
       <a class="nav-link" href="/quiz">Quiz</a>
       <a class="nav-link is-active" routerLink="/" aria-current="page">Extinct animals</a>
+      <a class="nav-link" href="/">Random animal</a>
+      <a class="nav-link" href="/animals?favorites=1">Favorites</a>
       @if (admin.unlocked()) {
         <a
           ariaCurrentWhenActive="page"
@@ -44,6 +46,8 @@
       <a (click)="closeMobileMenu()" class="nav-link is-active" routerLink="/" aria-current="page"
         >Extinct animals</a
       >
+      <a (click)="closeMobileMenu()" class="nav-link" href="/">Random animal</a>
+      <a (click)="closeMobileMenu()" class="nav-link" href="/animals?favorites=1">Favorites</a>
       @if (admin.unlocked()) {
         <a (click)="closeMobileMenu()" class="nav-link" routerLink="/new">Add extinct animal</a>
       }

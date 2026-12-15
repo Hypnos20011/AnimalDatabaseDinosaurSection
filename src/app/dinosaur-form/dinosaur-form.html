@@ -17,6 +17,40 @@
   @if (loading()) {
     <p class="hint">Loading...</p>
   }
+
+  <div class="wiki-import">
+    <label>
+      Look up on Wikipedia
+      <input
+        type="text"
+        placeholder="Name or Wikipedia link, e.g. Dodo"
+        [value]="wikiQuery()"
+        (input)="wikiQuery.set($any($event.target).value)"
+        (keydown.enter)="fillIn()"
+      />
+    </label>
+    @if (isAdmin()) {
+      <p class="hint">
+        Fill in also writes an AI draft of the Profile and Did you know text. Each click costs a few
+        cents. It only fills empty text.
+      </p>
+    }
+    <button
+      type="button"
+      class="btn btn-primary import-submit"
+      [disabled]="importing() || drafting() || !wikiQuery().trim()"
+      (click)="fillIn()"
+    >
+      {{ importing() || drafting() ? 'Loading...' : 'Fill in' }}
+    </button>
+    @if (importMessage()) {
+      <p class="hint">{{ importMessage() }}</p>
+    }
+    @if (importError()) {
+      <p class="field-error">{{ importError() }}</p>
+    }
+  </div>
+
   <form [formGroup]="form" (ngSubmit)="submit()">
     <fieldset class="form-section general-facts">
       <legend class="form-section-legend">
@@ -55,8 +89,24 @@
           }
           <label>
             Scientific name
-            <input type="text" formControlName="scientificName" />
+            <input type="text" formControlName="scientificName" (blur)="onScientificNameBlur()" />
           </label>
+          @if (scientificNameConflict()) {
+            <p id="scientific-name-conflict" class="field-error" role="alert">
+              {{ scientificNameConflict() }}
+            </p>
+          }
+          @if (nearMatches().length > 0) {
+            <div class="duplicate-warning span-all">
+              Similar names already in the database:
+              @for (match of nearMatches(); track match.id) {
+                <a [routerLink]="['/', match.id]">{{ match.commonName }}</a>
+                @if (match.scientificName) {
+                  <span class="scientific">({{ match.scientificName }})</span>
+                }
+              }
+            </div>
+          }
           <label>
             Name meaning
             <input type="text" formControlName="nameMeaning" />
@@ -339,6 +389,26 @@
                 </button>
               }
             </div>
+            @if (suggestion(); as current) {
+              <section class="range-suggestion-panel" aria-labelledby="suggestion-title">
+                <h3 id="suggestion-title">Trusted source suggestion</h3>
+                <p>
+                  {{ current.sourceLabel || 'Paleobiology Database' }}
+                  @if (current.period) {
+                    <span>{{ current.period }}</span>
+                  }
+                  @if (current.diet) {
+                    <span>{{ titleLabel(current.diet) }}</span>
+                  }
+                  @if (current.fossilRegion) {
+                    <span>{{ current.fossilRegion }}</span>
+                  }
+                </p>
+                <button type="button" class="btn btn-primary" (click)="useSuggestion()">
+                  Use suggestion
+                </button>
+              </section>
+            }
             @if (admin.role() === 'tester') {
               <p class="hint">Fossil areas are added when an admin approves the submission.</p>
             }
@@ -405,6 +475,23 @@
           @if (error('sourceUrl'); as message) {
             <p class="field-error" role="alert">{{ message }}</p>
           }
+          @if (pendingDraft()) {
+            <section class="ai-draft-confirmation span-all" aria-label="Replace the profile text">
+              <p>
+                The Profile box already has text. Replace the Profile and Did you know text with the
+                AI draft?
+              </p>
+              <button type="button" class="btn btn-primary" (click)="acceptDraft()">
+                Yes, replace it
+              </button>
+              <button type="button" class="btn btn-secondary" (click)="keepDraftText()">
+                No, keep mine
+              </button>
+            </section>
+          }
+          @for (warning of plausibilityWarnings(); track warning.key) {
+            <p class="hint span-all">{{ warning.question }} {{ warning.detail }}</p>
+          }
         </div>
       }
     </fieldset>
@@ -424,9 +511,37 @@
       </legend>
       @if (sectionOpen('photos')) {
         <div class="form-section-content" formArrayName="images">
+          <app-commons-photo-picker
+            [scientificName]="scientificNameValue()"
+            [animalId]="editingId()"
+            [existingPhotoCount]="filledPhotoCount()"
+            [existingKeys]="existingPhotoKeys()"
+            [isOpen]="photoPickerOpen()"
+            (candidatesChosen)="addChosenPhotos($event)"
+          />
           @for (image of form.controls.images.controls; track $index) {
-            <fieldset class="photo-card" [formGroupName]="$index">
+            <fieldset
+              class="photo-card image-row"
+              [class.is-drop-target]="dropTarget() === $index"
+              [formGroupName]="$index"
+              draggable="true"
+              (dragstart)="startImageDrag($event, $index)"
+              (dragover)="imageDragOver($event, $index)"
+              (drop)="dropImage($event, $index)"
+              (dragend)="draggedIndex.set(null); dropTarget.set(null)"
+            >
               <legend>Photo {{ $index + 1 }}</legend>
+              <div class="image-row-toolbar">
+                @if ($index > 0) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="makeMainPhoto($index)"
+                  >
+                    Make main photo
+                  </button>
+                }
+              </div>
               <label>
                 Kind
                 <select formControlName="kind">
@@ -527,4 +642,12 @@
       <a class="btn btn-secondary" routerLink="/">Cancel</a>
     </div>
   </form>
+  <app-confirm-dialog
+    [open]="suggestionConfirmOpen()"
+    title="Replace the current details?"
+    message="Period, diet, fossil areas and the other filled fields will be replaced by the suggestion."
+    confirmLabel="Replace"
+    (confirmed)="confirmSuggestion()"
+    (cancelled)="cancelSuggestion()"
+  />
 }

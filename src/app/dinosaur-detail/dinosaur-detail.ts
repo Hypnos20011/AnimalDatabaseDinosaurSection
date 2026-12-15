@@ -33,7 +33,7 @@ const MEASUREMENT_UNITS = {
   selector: 'app-dinosaur-detail',
   imports: [RouterLink, DatePipe, ImageCredit, PhotoPlaceholder, ConfirmDialog],
   templateUrl: './dinosaur-detail.html',
-  styleUrl: './dinosaur-detail.css',
+  styleUrls: ['./dinosaur-detail.css', './dinosaur-detail-text.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DinosaurDetail {

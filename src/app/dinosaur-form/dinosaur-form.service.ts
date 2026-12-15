@@ -28,6 +28,7 @@ export interface DinosaurImportDraft {
   nameMeaning?: string | null;
   clade?: string | null;
   family?: string | null;
+  group?: string | null;
   period?: string | null;
   periodStage?: string | null;
   livedMyaMin?: number | null;
@@ -46,6 +47,7 @@ export interface DinosaurImportDraft {
   fossilRegion?: string | null;
   discoveredYear?: number | null;
   namedBy?: string | null;
+  extinctionYear?: number | null;
   profile?: string | null;
   funFact?: string | null;
   sourceUrl?: string | null;

@@ -19,6 +19,17 @@
         />
       </div>
       <div class="toolbar-controls">
+        <button
+          type="button"
+          class="filter-toggle btn btn-secondary"
+          [attr.aria-label]="'Filters, ' + activeFilterCount() + ' active'"
+          (click)="openFilters()"
+        >
+          Filters
+          @if (activeFilterCount() > 0) {
+            <span class="badge">{{ activeFilterCount() }}</span>
+          }
+        </button>
         <label class="sort">
           <span class="visually-hidden">Sort by</span>
           <select
@@ -31,17 +42,6 @@
             }
           </select>
         </label>
-        <button
-          type="button"
-          class="filter-toggle btn btn-secondary"
-          [attr.aria-label]="'Filters, ' + activeFilterCount() + ' active'"
-          (click)="openFilters()"
-        >
-          Filters
-          @if (activeFilterCount() > 0) {
-            <span class="badge">{{ activeFilterCount() }}</span>
-          }
-        </button>
       </div>
     </div>
 

@@ -7,6 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AdminKeyService, AdminRole } from '../admin/admin-key.service';
@@ -23,15 +24,28 @@ import {
 } from '../dinosaur-model/dinosaur-catalog';
 import { Dinosaur, DinosaurImage, FactSource } from '../dinosaur-model/dinosaur.model';
 import { apiErrorMessage } from '../shared/api-error';
+import { CommonsPhotoCandidate } from '../shared/commons-candidate.model';
+import { ConfirmDialog } from '../shared/confirm-dialog/confirm-dialog';
 import { DinosaurService } from '../shared/dinosaur.service';
+import { photoKeys } from '../shared/photo-identity';
 import { splitProfile } from '../shared/profile';
 import { shouldShowScientificName } from '../shared/scientific-name';
 import {
+  chooseDisplayUnit,
   fromCanonical,
   MeasurementKind,
   MeasurementUnit,
-  chooseDisplayUnit,
+  toCanonical,
 } from '../shared/unit-conversion';
+import { CommonsPhotoPicker } from './commons-photo-picker/commons-photo-picker';
+import {
+  DinosaurImportDraft,
+  DinosaurTextDraft,
+  DinosaurTrustedSuggestion,
+  ExtinctAnimalFormService,
+} from './dinosaur-form.service';
+import { imageDragAutoScrollDelta } from './image-drag-auto-scroll';
+import { checkDinosaurPlausibility } from './dinosaur-plausibility';
 import {
   DinosaurFormErrors,
   DinosaurFormValue,
@@ -41,7 +55,7 @@ import {
 
 @Component({
   selector: 'app-dinosaur-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ConfirmDialog, CommonsPhotoPicker],
   templateUrl: './dinosaur-form.html',
   styleUrls: ['./dinosaur-form.css', './dinosaur-form-controls.css', './dinosaur-form-range.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +64,7 @@ export class DinosaurForm {
   readonly id = input<string>();
   private readonly formBuilder = inject(FormBuilder);
   private readonly dinosaursApi = inject(DinosaurService);
+  private readonly formApi = inject(ExtinctAnimalFormService);
   private readonly router = inject(Router);
   protected readonly admin = inject(AdminKeyService);
   protected readonly periods = PERIODS;
@@ -118,6 +133,63 @@ export class DinosaurForm {
   protected readonly status = signal('');
   protected readonly submittedPending = signal<Dinosaur | null>(null);
   protected readonly rejectNote = signal('');
+  protected readonly wikiQuery = signal('');
+  protected readonly importing = signal(false);
+  protected readonly drafting = signal(false);
+  protected readonly importMessage = signal('');
+  protected readonly importError = signal('');
+  protected readonly scientificNameConflict = signal('');
+  protected readonly nearMatches = signal<
+    { id: number; commonName: string; scientificName: string | null }[]
+  >([]);
+  protected readonly suggestion = signal<DinosaurTrustedSuggestion | null>(null);
+  protected readonly suggestionConfirmOpen = signal(false);
+  protected readonly pendingDraft = signal<DinosaurTextDraft | null>(null);
+  protected readonly photoPickerOpen = signal(true);
+  protected readonly draggedIndex = signal<number | null>(null);
+  protected readonly dropTarget = signal<number | null>(null);
+  protected readonly plausibilityWarnings = computed(() => {
+    this.formVersion();
+    const value = this.form.getRawValue();
+    const length = pair(
+      value.lengthMin,
+      value.lengthMax,
+      value.lengthUnit as MeasurementUnit,
+      'length',
+    );
+    const height = pair(
+      value.heightMin,
+      value.heightMax,
+      value.heightUnit as MeasurementUnit,
+      'height',
+    );
+    const weight = pair(
+      value.weightMin,
+      value.weightMax,
+      value.weightUnit as MeasurementUnit,
+      'weight',
+    );
+    const wingspan = pair(
+      value.wingspanMin,
+      value.wingspanMax,
+      value.wingspanUnit as MeasurementUnit,
+      'wingspan',
+    );
+    return checkDinosaurPlausibility({
+      lengthMmMin: length.min,
+      lengthMmMax: length.max,
+      heightMmMin: height.min,
+      heightMmMax: height.max,
+      weightGramsMin: weight.min,
+      weightGramsMax: weight.max,
+      wingspanMmMin: wingspan.min,
+      wingspanMmMax: wingspan.max,
+      livedMyaMin: parseOptional(value.livedMin),
+      livedMyaMax: parseOptional(value.livedMax),
+      period: value.period || null,
+      locomotion: value.locomotion || null,
+    });
+  });
   protected readonly reviewing = signal(false);
   private readonly factSources = signal<FactSource[]>([]);
   private requestId = 0;
@@ -220,6 +292,171 @@ export class DinosaurForm {
     this.form.controls.images.removeAt(index);
   }
 
+  protected isAdmin(): boolean {
+    return this.admin.role() === 'admin';
+  }
+
+  protected scientificNameValue(): string {
+    this.formVersion();
+    return this.form.controls.scientificName.value;
+  }
+
+  protected filledPhotoCount(): number {
+    this.formVersion();
+    return this.form.controls.images.controls.filter((row) =>
+      String(row.get('url')?.value ?? '').trim(),
+    ).length;
+  }
+
+  protected existingPhotoKeys(): ReadonlySet<string> {
+    this.formVersion();
+    const keys = new Set<string>();
+    for (const row of this.form.controls.images.controls) {
+      for (const key of photoKeys(String(row.get('url')?.value ?? ''))) keys.add(key);
+    }
+    return keys;
+  }
+
+  protected editingId(): number | null {
+    const id = Number(this.id());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }
+
+  protected fillIn(): void {
+    const query = this.wikiQuery().trim();
+    if (!query || this.importing() || this.drafting()) return;
+    this.importing.set(true);
+    this.importMessage.set('');
+    this.importError.set('');
+    this.formApi.importFromWikipedia(query).subscribe({
+      next: (draft) => {
+        const filled = this.applyImport(draft);
+        this.importMessage.set(
+          filled > 0
+            ? `Filled in ${filled} field${filled === 1 ? '' : 's'} from Wikipedia. Check them before saving.`
+            : 'Wikipedia had nothing new to fill in.',
+        );
+        this.importing.set(false);
+        this.loadSuggestions();
+      },
+      error: (error: unknown) => {
+        this.importing.set(false);
+        this.importError.set(apiErrorMessage(error, 'Could not load that Wikipedia page.'));
+      },
+    });
+    if (this.isAdmin()) this.requestDraft(query);
+  }
+
+  protected acceptDraft(): void {
+    const draft = this.pendingDraft();
+    this.pendingDraft.set(null);
+    if (draft) this.applyDraft(draft, true);
+  }
+
+  protected keepDraftText(): void {
+    this.pendingDraft.set(null);
+  }
+
+  protected onScientificNameBlur(): void {
+    const name = this.form.controls.scientificName.value.trim();
+    this.scientificNameConflict.set('');
+    if (!name) {
+      this.nearMatches.set([]);
+      this.suggestion.set(null);
+      return;
+    }
+    this.formApi.checkScientificName(name).subscribe({
+      next: (result) => {
+        const current = this.editingId();
+        const exact = result.exact && result.exact.id !== current ? result.exact : null;
+        this.nearMatches.set(
+          result.near.filter((match) => match.id !== current && match.id !== exact?.id),
+        );
+        if (exact) {
+          this.scientificNameConflict.set(`${exact.commonName} already uses this scientific name.`);
+        }
+      },
+      error: () => this.nearMatches.set([]),
+    });
+    this.loadSuggestions();
+  }
+
+  protected useSuggestion(): void {
+    const suggestion = this.suggestion();
+    if (!suggestion) return;
+    if (this.suggestionWouldReplace(suggestion)) {
+      this.suggestionConfirmOpen.set(true);
+      return;
+    }
+    this.applySuggestion(suggestion, false);
+  }
+
+  protected confirmSuggestion(): void {
+    const suggestion = this.suggestion();
+    this.suggestionConfirmOpen.set(false);
+    if (suggestion) this.applySuggestion(suggestion, true);
+  }
+
+  protected cancelSuggestion(): void {
+    this.suggestionConfirmOpen.set(false);
+  }
+
+  protected addChosenPhotos(candidates: CommonsPhotoCandidate[]): void {
+    for (const candidate of candidates) {
+      if (this.form.controls.images.length >= 10) break;
+      const blank = this.form.controls.images.controls.find(
+        (row) => !String(row.get('url')?.value ?? '').trim(),
+      );
+      const group = blank ?? this.createImageGroup(null);
+      if (!blank) this.form.controls.images.push(group);
+      group.patchValue({
+        url: candidate.url,
+        attribution: candidate.attribution ?? '',
+        sourcePageUrl: candidate.sourcePageUrl ?? '',
+        licenseName: candidate.licenseName ?? '',
+        licenseUrl: candidate.licenseUrl ?? '',
+      });
+    }
+    this.form.markAsDirty();
+    this.formVersion.update((version) => version + 1);
+  }
+
+  protected startImageDrag(event: DragEvent, index: number): void {
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    }
+    this.draggedIndex.set(index);
+  }
+
+  protected imageDragOver(event: DragEvent, index: number): void {
+    event.preventDefault();
+    this.dropTarget.set(index);
+    const delta = imageDragAutoScrollDelta(event.clientY, window.innerHeight);
+    if (delta) window.scrollBy({ top: delta });
+  }
+
+  protected dropImage(event: DragEvent, index: number): void {
+    event.preventDefault();
+    const from = this.draggedIndex();
+    this.draggedIndex.set(null);
+    this.dropTarget.set(null);
+    if (from !== null) this.moveImage(from, index);
+  }
+
+  protected moveImage(from: number, to: number): void {
+    const images = this.form.controls.images;
+    if (from === to || from < 0 || to < 0 || from >= images.length || to >= images.length) return;
+    const row = images.at(from);
+    images.removeAt(from);
+    images.insert(to, row);
+    this.form.markAsDirty();
+  }
+
+  protected makeMainPhoto(index: number): void {
+    this.moveImage(index, 0);
+  }
+
   protected submit(): void {
     if (this.saving()) return;
     this.submitted.set(true);
@@ -253,6 +490,13 @@ export class DinosaurForm {
       },
       error: (error: unknown) => {
         this.saving.set(false);
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.scientificNameConflict.set(
+            apiErrorMessage(error, 'An extinct animal with this scientific name already exists.'),
+          );
+          this.saveError.set('');
+          return;
+        }
         this.saveError.set(apiErrorMessage(error, "Couldn't save this extinct animal."));
       },
     });
@@ -300,6 +544,165 @@ export class DinosaurForm {
     });
     this.form.controls.images.clear();
     this.form.controls.images.push(this.createImageGroup(null));
+  }
+
+  private requestDraft(query: string): void {
+    if (!this.isAdmin() || this.drafting()) return;
+    this.drafting.set(true);
+    this.formApi
+      .draftTexts({
+        name: query,
+        commonName: this.form.controls.commonName.value.trim() || undefined,
+        scientificName: this.form.controls.scientificName.value.trim() || undefined,
+        clade: this.form.controls.clade.value.trim() || undefined,
+      })
+      .subscribe({
+        next: (draft) => {
+          this.drafting.set(false);
+          if (!draft.profile && !draft.funFact) return;
+          if (this.form.controls.profile.value.trim() || this.form.controls.funFact.value.trim()) {
+            this.pendingDraft.set(draft);
+            return;
+          }
+          this.applyDraft(draft, false);
+        },
+        error: (error: unknown) => {
+          this.drafting.set(false);
+          this.importError.set(
+            error instanceof HttpErrorResponse && error.status === 403
+              ? 'The AI draft needs the admin key.'
+              : apiErrorMessage(error, 'The AI draft failed. Try again.'),
+          );
+        },
+      });
+  }
+
+  private applyDraft(draft: DinosaurTextDraft, replace: boolean): void {
+    if (draft.profile && (replace || !this.form.controls.profile.value.trim())) {
+      this.form.controls.profile.setValue(draft.profile);
+    }
+    if (draft.funFact && (replace || !this.form.controls.funFact.value.trim())) {
+      this.form.controls.funFact.setValue(draft.funFact);
+    }
+  }
+
+  private applyImport(draft: DinosaurImportDraft): number {
+    let filled = 0;
+    const textFields: [keyof DinosaurImportDraft, string][] = [
+      ['commonName', 'commonName'],
+      ['scientificName', 'scientificName'],
+      ['nameMeaning', 'nameMeaning'],
+      ['clade', 'clade'],
+      ['family', 'family'],
+      ['group', 'group'],
+      ['period', 'period'],
+      ['periodStage', 'periodStage'],
+      ['diet', 'diet'],
+      ['locomotion', 'locomotion'],
+      ['fossilRegion', 'fossilRegion'],
+      ['namedBy', 'namedBy'],
+      ['profile', 'profile'],
+      ['funFact', 'funFact'],
+      ['sourceUrl', 'sourceUrl'],
+    ];
+    for (const [source, controlName] of textFields) {
+      const value = draft[source];
+      if (typeof value === 'string' && this.setTextIfEmpty(controlName, value)) filled++;
+    }
+    if (
+      draft.discoveredYear != null &&
+      this.setTextIfEmpty('discoveredYear', String(draft.discoveredYear))
+    ) {
+      filled++;
+    }
+    if (
+      draft.extinctionYear != null &&
+      this.setTextIfEmpty('extinctionYear', String(draft.extinctionYear))
+    ) {
+      filled++;
+    }
+    if (draft.livedMyaMin != null && this.setTextIfEmpty('livedMin', String(draft.livedMyaMin)))
+      filled++;
+    if (draft.livedMyaMax != null && this.setTextIfEmpty('livedMax', String(draft.livedMyaMax)))
+      filled++;
+    if (draft.fossilAreas?.length && this.fossilAreas().length === 0) {
+      this.fossilAreas.set(draft.fossilAreas);
+      filled++;
+    }
+    if (draft.factSources?.length && this.factSources().length === 0) {
+      this.factSources.set(draft.factSources);
+    }
+    if (draft.imageUrl && this.filledPhotoCount() === 0) {
+      this.form.controls.images.at(0).patchValue({ url: draft.imageUrl });
+      filled++;
+    }
+    return filled;
+  }
+
+  private setTextIfEmpty(controlName: string, value: string): boolean {
+    const control = this.form.get(controlName);
+    if (!control || !value.trim() || String(control.value ?? '').trim()) return false;
+    control.setValue(value);
+    control.markAsDirty();
+    return true;
+  }
+
+  private loadSuggestions(): void {
+    const name = this.form.controls.scientificName.value.trim();
+    if (!name) {
+      this.suggestion.set(null);
+      return;
+    }
+    this.formApi.getSuggestions(name).subscribe({
+      next: (suggestions) => this.suggestion.set(suggestions[0] ?? null),
+      error: () => this.suggestion.set(null),
+    });
+  }
+
+  private suggestionWouldReplace(suggestion: DinosaurTrustedSuggestion): boolean {
+    const fields: [string, string | null][] = [
+      ['period', suggestion.period],
+      ['periodStage', suggestion.periodStage],
+      ['diet', suggestion.diet],
+      ['clade', suggestion.clade],
+      ['family', suggestion.family],
+      ['fossilRegion', suggestion.fossilRegion],
+    ];
+    return (
+      fields.some(([name, next]) => {
+        const current = String(this.form.get(name)?.value ?? '').trim();
+        return !!current && !!next && current !== next;
+      }) ||
+      (this.fossilAreas().length > 0 && suggestion.fossilAreas.length > 0)
+    );
+  }
+
+  private applySuggestion(suggestion: DinosaurTrustedSuggestion, replace: boolean): void {
+    const write = (name: string, value: string | null) => {
+      if (!value) return;
+      const control = this.form.get(name);
+      if (!control) return;
+      if (!replace && String(control.value ?? '').trim()) return;
+      control.setValue(value);
+      control.markAsDirty();
+    };
+    write('period', suggestion.period);
+    write('periodStage', suggestion.periodStage);
+    write('diet', suggestion.diet);
+    write('clade', suggestion.clade);
+    write('family', suggestion.family);
+    write('fossilRegion', suggestion.fossilRegion);
+    if (suggestion.livedMyaMin != null && (replace || !this.form.controls.livedMin.value.trim())) {
+      this.form.controls.livedMin.setValue(String(suggestion.livedMyaMin));
+    }
+    if (suggestion.livedMyaMax != null && (replace || !this.form.controls.livedMax.value.trim())) {
+      this.form.controls.livedMax.setValue(String(suggestion.livedMyaMax));
+    }
+    if (suggestion.fossilAreas.length && (replace || this.fossilAreas().length === 0)) {
+      this.fossilAreas.set(suggestion.fossilAreas);
+    }
+    if (suggestion.factSources.length) this.factSources.set(suggestion.factSources);
+    this.form.markAsDirty();
   }
 
   private role(): AdminRole {
@@ -451,4 +854,27 @@ type FormSection = 'general' | 'measurements' | 'fossils' | 'story' | 'photos';
 
 function normalize(value: string | null | undefined): string {
   return (value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
+}
+
+function pair(minText: string, maxText: string, unit: MeasurementUnit, kind: MeasurementKind) {
+  return {
+    min: optionalCanonical(minText, unit, kind),
+    max: optionalCanonical(maxText, unit, kind),
+  };
+}
+
+function optionalCanonical(
+  text: string,
+  unit: MeasurementUnit,
+  kind: MeasurementKind,
+): number | null {
+  const parsed = parseOptional(text);
+  return parsed === null ? null : toCanonical(parsed, kind, unit);
+}
+
+function parseOptional(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
 }
