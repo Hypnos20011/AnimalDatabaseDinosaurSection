@@ -1,0 +1,41 @@
+<section class="admin">
+  @if (admin.role() === 'admin') {
+    <div class="unlock-card">
+      <h2>Admin</h2>
+      <p class="lead">Editing is unlocked for this tab.</p>
+      <div class="admin-links">
+        <a class="btn btn-primary" routerLink="/new">Add extinct animal</a>
+        <a class="btn btn-secondary" routerLink="/admin/review">Review submissions</a>
+        <button type="button" class="btn btn-secondary" (click)="lock()">Lock</button>
+      </div>
+    </div>
+  } @else if (!admin.unlocked()) {
+    <div class="unlock-card">
+      <h2>Admin</h2>
+      <p class="lead">Adding, editing and deleting extinct animals needs the admin key.</p>
+      <form class="unlock" (ngSubmit)="unlock()" novalidate>
+        <label for="admin-key">Admin key</label>
+        <div class="row">
+          <input
+            id="admin-key"
+            name="key"
+            type="password"
+            autocomplete="current-password"
+            spellcheck="false"
+            [ngModel]="key()"
+            (ngModelChange)="key.set($event); error.set('')"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [attr.aria-describedby]="error() ? 'admin-key-error' : null"
+          />
+          <button type="submit" class="btn btn-primary" [disabled]="checking() || !key().trim()">
+            {{ checking() ? 'Checking...' : 'Unlock' }}
+          </button>
+        </div>
+        @if (error()) {
+          <p id="admin-key-error" class="field-error" role="alert">{{ error() }}</p>
+        }
+      </form>
+      <a class="btn btn-secondary btn-sm" routerLink="/">Back to list</a>
+    </div>
+  }
+</section>

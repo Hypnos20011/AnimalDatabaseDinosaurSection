@@ -1,0 +1,22 @@
+@if (hasCredit()) {
+  <p class="credit-line">
+    <span>Credit: </span>
+    @if (artist()) {
+      @if (sourcePage(); as sourceUrl) {
+        <a [href]="sourceUrl" target="_blank" rel="noopener noreferrer">{{ artist() }}</a>
+      } @else {
+        <span>{{ artist() }}</span>
+      }
+    }
+    @if (artist() && license()) {
+      <span>, </span>
+    }
+    @if (license()) {
+      @if (licenseLink(); as url) {
+        <a [href]="url" target="_blank" rel="noopener noreferrer">{{ license() }}</a>
+      } @else {
+        <span>{{ license() }}</span>
+      }
+    }
+  </p>
+}

@@ -1,0 +1,17 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host(.image-credit) {
+  margin: 1em 0;
+}
+
+.credit-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:host(.lightbox-credit) a {
+  color: inherit;
+}

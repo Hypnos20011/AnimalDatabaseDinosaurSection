@@ -1,0 +1,224 @@
+<section
+  (keydown.escape)="onEscape($event)"
+  aria-labelledby="commons-photo-picker-title"
+  class="commons-photo-picker"
+>
+  <p aria-atomic="true" aria-live="polite" class="commons-photo-picker__live-status" role="status">
+    {{ liveAnnouncement() }}
+  </p>
+  <header class="commons-photo-picker__header">
+    <h3 id="commons-photo-picker-title">Find photos</h3>
+    <div class="commons-photo-picker__source-controls">
+      <label for="commons-photo-source">Source</label>
+      <select
+        (change)="setSource($any($event.target).value)"
+        [value]="source()"
+        class="btn btn-secondary"
+        id="commons-photo-source"
+      >
+        <option value="commons">Wikimedia Commons</option>
+        <option value="inaturalist">iNaturalist</option>
+      </select>
+      <button
+        (click)="searchAgain()"
+        [disabled]="loading() || scientificName().trim().length < 3"
+        class="btn btn-secondary"
+        type="button"
+      >
+        Search
+      </button>
+    </div>
+    @if (response(); as page) {
+      @if (page.categoryFound && page.category) {
+        <p>
+          @if (page.categoryUrl) {
+            <a [href]="page.categoryUrl" rel="noopener noreferrer" target="_blank">
+              Category: {{ page.category }}
+            </a>
+          } @else {
+            Category: {{ page.category }}
+          }
+        </p>
+      }
+      @if (page.categoryFound && page.subcategoryCount > 0) {
+        <p class="hint">
+          Also has {{ page.subcategoryCount }} subcategories on Commons that are not searched here.
+        </p>
+      }
+    }
+  </header>
+
+  @if (scientificNameChanged()) {
+    <p class="commons-photo-picker__changed" role="status">
+      The scientific name changed. Select a source, then choose Search again.
+    </p>
+  }
+
+  @if (loading() && !response()) {
+    <p class="hint">Looking for photos on {{ sourceName(resultSource()) }}...</p>
+  }
+
+  @if (requestError()) {
+    <div aria-live="polite" class="commons-photo-picker__error" role="alert">
+      <p>{{ requestError() }}</p>
+      <button (click)="retry()" class="btn btn-secondary btn-sm" type="button">Try again</button>
+    </div>
+  }
+
+  @if (candidates().length > 0 && hiddenText()) {
+    <p class="hint">{{ hiddenText() }}</p>
+  }
+
+  @if (emptyState(); as message) {
+    <p class="hint" role="status">{{ message }}</p>
+  }
+
+  @if (candidates().length > 0) {
+    <button
+      (click)="toggleResults()"
+      [attr.aria-expanded]="resultsExpanded()"
+      aria-controls="commons-photo-results"
+      class="btn btn-secondary btn-sm commons-photo-picker__results-toggle"
+      type="button"
+    >
+      <span aria-hidden="true" class="commons-photo-picker__results-chevron">⌄</span>
+      {{ sourceName(resultSource()) }} photos ({{ candidates().length }} loaded,
+      {{ selectedCount() }} selected)
+    </button>
+    <div
+      [hidden]="!resultsExpanded()"
+      class="commons-photo-picker__results"
+      id="commons-photo-results"
+    >
+      <ul
+        [attr.aria-label]="candidates().length + ' photos'"
+        class="commons-photo-picker__grid"
+        role="list"
+      >
+        @for (candidate of candidates(); track candidate.url) {
+          <li
+            [class.is-already-added]="isAlreadyAdded(candidate)"
+            class="commons-photo-card"
+            role="listitem"
+          >
+            <label class="commons-photo-card__choice">
+              <input
+                (change)="setCandidateSelected(candidate, $any($event.target).checked)"
+                [attr.aria-label]="'Select ' + candidateTitle(candidate)"
+                [checked]="isSelected(candidate)"
+                [disabled]="checkboxDisabled(candidate)"
+                class="commons-photo-card__checkbox"
+                type="checkbox"
+              />
+              <span class="commons-photo-card__image-frame">
+                <img
+                  [alt]="candidateTitle(candidate)"
+                  [src]="candidate.thumbnailUrl || candidate.url"
+                  decoding="async"
+                  loading="lazy"
+                />
+              </span>
+              <span class="commons-photo-card__title">{{ candidateTitle(candidate) }}</span>
+              <span
+                [title]="candidate.attribution || 'Unknown author'"
+                class="commons-photo-card__author"
+              >
+                {{ candidate.attribution || 'Unknown author' }}
+              </span>
+              <span class="pill">{{ candidate.licenseName }}</span>
+              <span class="commons-photo-card__badges">
+                @if (sizeWarning(candidate.width); as warning) {
+                  <span class="commons-photo-picker__size-warning">
+                    <span aria-hidden="true">ⓘ</span> {{ warning }}
+                  </span>
+                }
+                @if (isAlreadyAdded(candidate)) {
+                  <span class="commons-photo-picker__already-added">Already added</span>
+                }
+              </span>
+            </label>
+            <button
+              (click)="enlargeCandidate(candidate, $event)"
+              (pointerdown)="$event.stopPropagation()"
+              [attr.aria-label]="'Enlarge ' + candidateTitle(candidate)"
+              aria-haspopup="dialog"
+              class="photo-enlarge-button"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                fill="none"
+                focusable="false"
+                height="22"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="22"
+              >
+                <circle cx="10.8" cy="10.8" r="6.3" />
+                <path d="m16 16 4 4" />
+              </svg>
+            </button>
+            <div class="commons-photo-card__links">
+              @if (candidate.sourcePageUrl) {
+                <a [href]="candidate.sourcePageUrl" rel="noopener noreferrer" target="_blank">
+                  View on {{ sourceName(resultSource()) }}
+                </a>
+              }
+              @if (candidate.usedOnAnimal; as usedOnAnimal) {
+                <p class="commons-photo-card__used">
+                  <a
+                    [href]="'/animals/' + usedOnAnimal.id"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    title="Check that it shows the right animal."
+                  >
+                    Also used on {{ usedOnAnimal.commonName }}.
+                  </a>
+                </p>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (isAtEnd()) {
+        <p class="hint">
+          {{
+            resultSource() === 'commons'
+              ? "That's everything in this category."
+              : "That's everything from iNaturalist."
+          }}
+        </p>
+      }
+    </div>
+  }
+
+  @if (canLoadMore() && !scientificNameChanged()) {
+    <button
+      (click)="loadMore()"
+      [disabled]="loading()"
+      aria-label="Load more photos"
+      class="btn btn-secondary"
+      type="button"
+    >
+      {{ loading() ? 'Loading photos...' : 'Load more photos' }}
+    </button>
+  }
+
+  <footer class="commons-photo-picker__footer">
+    <p>{{ selectedCount() }} selected</p>
+    <p>{{ freeSlots() }} of {{ maxImages() }} slots free</p>
+    @if (limitReached()) {
+      <p class="hint">10 photos is the maximum.</p>
+    }
+    <div class="commons-photo-picker__footer-actions">
+      @if (selectedCount() > 0) {
+        <button (click)="clearSelection()" class="commons-photo-picker__clear" type="button">
+          Clear selection
+        </button>
+      }
+    </div>
+  </footer>
+</section>

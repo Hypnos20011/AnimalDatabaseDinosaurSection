@@ -1,0 +1,395 @@
+@if (dinosaur(); as dinosaur) {
+  <article class="detail">
+    <div class="intro" [class.no-photo]="noPhoto()">
+      <div class="intro-text">
+        <header class="detail-header">
+          @if (dinosaur.clade) {
+            <p class="kicker">{{ dinosaur.clade }}</p>
+          }
+          <h2 [class.is-scientific-title]="isScientificTitle()">{{ dinosaur.commonName }}</h2>
+          @if (admin.unlocked() && statusLabel(); as label) {
+            <span
+              class="animal-status status-badge"
+              [class.is-rejected]="dinosaur.status === 'rejected'"
+              >{{ label }}</span
+            >
+          }
+          @if (
+            admin.role() === 'admin' &&
+            dinosaur.status === 'rejected' &&
+            dinosaur.reviewNote?.trim()
+          ) {
+            <p class="review-note">{{ dinosaur.reviewNote }}</p>
+          }
+          @if (showScientificName()) {
+            <em class="sci">{{ dinosaur.scientificName }}</em>
+          }
+        </header>
+
+        <div class="trait-pills">
+          @if (dinosaur.group) {
+            <a
+              class="pill pill-sm"
+              [routerLink]="['/']"
+              [queryParams]="{ group: dinosaur.group }"
+              >{{ titleLabel(dinosaur.group) }}</a
+            >
+          }
+          @if (dinosaur.period) {
+            <a
+              class="pill pill-sm"
+              [routerLink]="['/']"
+              [queryParams]="{ period: dinosaur.period }"
+              >{{ dinosaur.period }}</a
+            >
+          }
+          @if (livedLabel()) {
+            <span class="pill pill-sm">{{ livedLabel() }}</span>
+          }
+          @if (dinosaur.diet) {
+            <a class="pill pill-sm" [routerLink]="['/']" [queryParams]="{ diet: dinosaur.diet }">{{
+              titleLabel(dinosaur.diet)
+            }}</a>
+          }
+          @if (dinosaur.locomotion) {
+            <span class="pill pill-sm">{{ titleLabel(dinosaur.locomotion) }}</span>
+          }
+          @if (dinosaur.extinctionYear) {
+            <span class="pill pill-sm">Extinct in {{ dinosaur.extinctionYear }}</span>
+          }
+        </div>
+
+        @if (admin.unlocked() || hasVisibleStats(dinosaur)) {
+          <dl class="facts stats-grid">
+            @if (
+              showStat(measurement(dinosaur.lengthMmMin, dinosaur.lengthMmMax, 'length'), 'length')
+            ) {
+              <div
+                class="fact stat"
+                [class.is-empty]="
+                  !measurement(dinosaur.lengthMmMin, dinosaur.lengthMmMax, 'length')
+                "
+              >
+                <dt>Body length</dt>
+                <dd>
+                  {{
+                    statText(
+                      measurement(dinosaur.lengthMmMin, dinosaur.lengthMmMax, 'length'),
+                      'length'
+                    )
+                  }}
+                  @if (factSource('length'); as source) {
+                    <small class="fact-source">Source: {{ sourceLabel(source) }}</small>
+                  }
+                </dd>
+              </div>
+            }
+            @if (
+              showStat(measurement(dinosaur.heightMmMin, dinosaur.heightMmMax, 'height'), 'height')
+            ) {
+              <div
+                class="fact stat"
+                [class.is-empty]="
+                  !measurement(dinosaur.heightMmMin, dinosaur.heightMmMax, 'height')
+                "
+              >
+                <dt>Height</dt>
+                <dd>
+                  {{
+                    statText(
+                      measurement(dinosaur.heightMmMin, dinosaur.heightMmMax, 'height'),
+                      'height'
+                    )
+                  }}
+                </dd>
+              </div>
+            }
+            @if (
+              showStat(
+                measurement(dinosaur.weightGramsMin, dinosaur.weightGramsMax, 'weight'),
+                'weight'
+              )
+            ) {
+              <div
+                class="fact stat"
+                [class.is-empty]="
+                  !measurement(dinosaur.weightGramsMin, dinosaur.weightGramsMax, 'weight')
+                "
+              >
+                <dt>Weight</dt>
+                <dd>
+                  {{
+                    statText(
+                      measurement(dinosaur.weightGramsMin, dinosaur.weightGramsMax, 'weight'),
+                      'weight'
+                    )
+                  }}
+                </dd>
+              </div>
+            }
+            @if (
+              showStat(
+                measurement(dinosaur.wingspanMmMin, dinosaur.wingspanMmMax, 'wingspan'),
+                'wingspan'
+              )
+            ) {
+              <div
+                class="fact stat"
+                [class.is-empty]="
+                  !measurement(dinosaur.wingspanMmMin, dinosaur.wingspanMmMax, 'wingspan')
+                "
+              >
+                <dt>Wingspan</dt>
+                <dd>
+                  {{
+                    statText(
+                      measurement(dinosaur.wingspanMmMin, dinosaur.wingspanMmMax, 'wingspan'),
+                      'wingspan'
+                    )
+                  }}
+                </dd>
+              </div>
+            }
+            @if (dinosaur.fossilAreas.length) {
+              <div class="fact stat stat-habitats">
+                <dt>Fossil areas</dt>
+                <dd>
+                  <ul class="habitat-chips">
+                    @for (area of dinosaur.fossilAreas; track area) {
+                      <li>
+                        <span class="pill pill-sm">{{ fossilAreaName(area) }}</span>
+                      </li>
+                    }
+                  </ul>
+                </dd>
+              </div>
+            }
+            @if (dinosaur.fossilRegion) {
+              <div class="fact stat stat-habitats">
+                <dt>Fossil region</dt>
+                <dd>{{ dinosaur.fossilRegion }}</dd>
+              </div>
+            }
+            @if (dinosaur.nameMeaning) {
+              <div class="fact stat stat-habitats">
+                <dt>Name meaning</dt>
+                <dd>{{ dinosaur.nameMeaning }}</dd>
+              </div>
+            }
+            @if (dinosaur.discoveredYear || dinosaur.namedBy) {
+              <div class="fact stat">
+                <dt>Discovered</dt>
+                <dd>
+                  @if (dinosaur.discoveredYear) {
+                    {{ dinosaur.discoveredYear }}
+                  }
+                  @if (dinosaur.namedBy) {
+                    <small class="fact-source">Named by {{ dinosaur.namedBy }}</small>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        }
+
+        <button
+          type="button"
+          class="more btn btn-secondary btn-sm"
+          aria-controls="dinosaur-more-details"
+          [attr.aria-expanded]="showDetails()"
+          (click)="toggleDetails()"
+        >
+          {{ showDetails() ? 'Hide details' : 'More details' }}
+        </button>
+        <div class="detail-actions">
+          @if (dinosaur.sourceUrl) {
+            <a
+              class="btn btn-secondary btn-sm detail-action source"
+              [href]="dinosaur.sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Source</a
+            >
+          }
+        </div>
+      </div>
+
+      @if (!noPhoto()) {
+        <figure class="hero">
+          @if (heroImage(); as hero) {
+            <div class="hero-frame">
+              @let source = photoSourceFor(hero);
+              <img
+                class="hero-image"
+                [src]="source?.src"
+                [attr.srcset]="source?.srcset"
+                sizes="(max-width: 900px) 100vw, 600px"
+                [attr.width]="source?.width"
+                [attr.height]="source?.height"
+                [alt]="hero.caption || dinosaur.commonName"
+                [style.object-position]="objectPosition(hero)"
+                decoding="async"
+                (error)="onHeroError(hero.id)"
+              />
+              @if (galleryImages().length > 1) {
+                <div class="gallery-controls">
+                  <button
+                    type="button"
+                    class="gallery-arrow photo-nav-arrow previous"
+                    aria-label="Previous photo"
+                    (click)="showPreviousImage()"
+                  >
+                    <svg
+                      viewBox="0 0 40 40"
+                      width="40"
+                      height="40"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M24 4L8 20l16 16" />
+                    </svg>
+                  </button>
+                  <span class="gallery-counter photo-nav-counter"
+                    >{{ galleryIndex() + 1 }} / {{ galleryImages().length }}</span
+                  >
+                  <button
+                    type="button"
+                    class="gallery-arrow photo-nav-arrow next"
+                    aria-label="Next photo"
+                    (click)="showNextImage()"
+                  >
+                    <svg
+                      viewBox="0 0 40 40"
+                      width="40"
+                      height="40"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M16 4l16 16-16 16" />
+                    </svg>
+                  </button>
+                </div>
+              }
+            </div>
+            @if (hero.caption?.trim()) {
+              <figcaption class="hero-caption">{{ hero.caption }}</figcaption>
+            }
+            @if (hero.attribution?.trim() || hero.licenseName?.trim()) {
+              <app-image-credit
+                class="image-credit"
+                [attribution]="hero.attribution"
+                [sourcePageUrl]="hero.sourcePageUrl"
+                [licenseName]="hero.licenseName"
+                [licenseUrl]="hero.licenseUrl"
+              />
+            }
+          } @else if (showThumbnail()) {
+            <div class="hero-frame">
+              @let source = thumbnailSource();
+              <img
+                class="hero-image"
+                [src]="source?.src"
+                [attr.srcset]="source?.srcset"
+                sizes="(max-width: 900px) 100vw, 600px"
+                [alt]="dinosaur.commonName"
+                [style.object-position]="thumbnailPosition()"
+                decoding="async"
+                (error)="onThumbnailError()"
+              />
+            </div>
+          }
+        </figure>
+      } @else {
+        <figure class="hero">
+          <div class="hero-frame placeholder-frame">
+            <app-photo-placeholder />
+          </div>
+        </figure>
+      }
+    </div>
+
+    @if (showDetails()) {
+      <section id="dinosaur-more-details" class="more-details" aria-label="More dinosaur details">
+        <dl class="facts extra">
+          @if (dinosaur.family) {
+            <div class="fact extra-detail">
+              <dt>Family</dt>
+              <dd>{{ dinosaur.family }}</dd>
+            </div>
+          }
+          @if (dinosaur.periodStage) {
+            <div class="fact extra-detail">
+              <dt>Period stage</dt>
+              <dd>{{ dinosaur.periodStage }}</dd>
+            </div>
+          }
+          @if (dinosaur.updatedAt > dinosaur.createdAt) {
+            <div class="fact extra-detail">
+              <dt>Last updated</dt>
+              <dd>{{ dinosaur.updatedAt | date: 'longDate' : undefined : 'en' }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+    }
+
+    @if (funFact()) {
+      <aside class="fun-fact">
+        <span class="fun-fact-label">Did you know?</span>
+        <p>{{ funFact() }}</p>
+      </aside>
+    }
+
+    @if (profileText()) {
+      <section class="profile">
+        <h3>Profile</h3>
+        <p>{{ profileText() }}</p>
+      </section>
+    }
+
+    <div class="actions detail-end-actions">
+      <button type="button" class="back btn btn-secondary" (click)="onClose()">Back to list</button>
+      @if (canEdit()) {
+        <a class="edit btn btn-primary" [routerLink]="['/', dinosaur.id, 'edit']">Edit</a>
+      }
+      @if (canDelete()) {
+        <button
+          type="button"
+          class="delete btn btn-danger"
+          [disabled]="deleting()"
+          (click)="onDelete()"
+        >
+          Delete
+        </button>
+      }
+    </div>
+    @if (canDelete()) {
+      <app-confirm-dialog
+        [open]="confirmOpen()"
+        title="Delete this extinct animal?"
+        [message]="'Delete ' + dinosaur.commonName + '? This cannot be undone.'"
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        [busy]="deleting()"
+        [error]="deleteError()"
+        (confirmed)="confirmDelete()"
+        (cancelled)="cancelDelete()"
+      />
+    }
+  </article>
+} @else {
+  @if (loading()) {
+    <p class="state-message">Loading...</p>
+  } @else {
+    <p class="state-message">Extinct animal not found.</p>
+    <button type="button" class="back btn btn-secondary" (click)="onClose()">Back to list</button>
+  }
+}

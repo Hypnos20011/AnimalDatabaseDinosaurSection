@@ -1,0 +1,85 @@
+<h2>Review extinct animals</h2>
+@if (actionError()) {
+  <p class="field-error" role="alert">{{ actionError() }}</p>
+}
+@if (loading()) {
+  <p class="hint">Loading...</p>
+} @else if (loadError()) {
+  <div role="alert">
+    <p class="field-error">{{ loadError() }}</p>
+    <button type="button" class="btn btn-secondary" (click)="load()">Try again</button>
+  </div>
+} @else if (rows().length === 0) {
+  <p>No new extinct animals are waiting for review.</p>
+} @else {
+  <ul class="review-list">
+    @for (dinosaur of rows(); track dinosaur.id) {
+      <li>
+        <div class="review-heading">
+          @if (dinosaur.thumbnailUrl) {
+            @let source = photoSourceFor(dinosaur.thumbnailUrl, dinosaur.thumbnail);
+            @if (source) {
+              <img [src]="source.src" [attr.srcset]="source.srcset" alt="" width="64" height="64" />
+            }
+          }
+          <div>
+            <a [routerLink]="['/', dinosaur.id]">{{ dinosaur.commonName }}</a>
+            <p>
+              Submitted by {{ dinosaur.submittedBy }} ·
+              {{ dinosaur.createdAt | date: 'mediumDate' : undefined : 'en' }}
+            </p>
+            <a [routerLink]="['/', dinosaur.id, 'edit']">Edit</a>
+          </div>
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="busyId() !== null"
+            (click)="approve(dinosaur.id)"
+          >
+            {{ busyId() === dinosaur.id ? 'Approving...' : 'Approve' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="busyId() !== null"
+            (click)="rejectingId.set(dinosaur.id)"
+          >
+            Reject
+          </button>
+        </div>
+        @if (rejectingId() === dinosaur.id) {
+          <div class="reject-panel">
+            <label [attr.for]="'note-' + dinosaur.id">Reason (optional)</label>
+            <textarea
+              [id]="'note-' + dinosaur.id"
+              maxlength="500"
+              [value]="notes()[dinosaur.id] ?? ''"
+              [disabled]="busyId() !== null"
+              (input)="setNote(dinosaur.id, $any($event.target).value)"
+            ></textarea>
+            <div class="actions">
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="busyId() !== null"
+                (click)="reject(dinosaur.id)"
+              >
+                Confirm reject
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                [disabled]="busyId() !== null"
+                (click)="rejectingId.set(null)"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        }
+      </li>
+    }
+  </ul>
+}
