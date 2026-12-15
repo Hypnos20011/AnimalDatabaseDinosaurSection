@@ -31,10 +31,10 @@ ng generate --help
 To build the project run:
 
 ```bash
-ng build
+ng build --configuration production
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+The production build sets `<base href="/extinct/">` and writes the browser files to `dist/AnimalDatabaseDinosaur/browser`. The API calls stay on the same origin (`/api/extinct`). A Docker build stage can copy that `browser` folder into the API's `wwwroot/extinct`.
 
 ## Running unit tests
 

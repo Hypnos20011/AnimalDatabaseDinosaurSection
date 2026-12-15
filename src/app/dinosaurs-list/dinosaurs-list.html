@@ -1,0 +1,142 @@
+<section class="list-page" aria-labelledby="list-title">
+  <header class="list-heading">
+    <h2 id="list-title">Extinct animals</h2>
+    @if (!loading() && !error()) {
+      <p class="list-count" aria-live="polite">{{ countText() }}</p>
+    }
+  </header>
+
+  <div class="list-toolbar-shell">
+    <div class="toolbar">
+      <div class="search-wrap search-pill">
+        <input
+          class="search"
+          type="search"
+          placeholder="Search name, period or diet..."
+          aria-label="Search extinct animals"
+          [value]="state.query()"
+          (input)="onQuery($any($event.target).value)"
+        />
+      </div>
+      <div class="toolbar-controls">
+        <button
+          type="button"
+          class="filter-toggle btn btn-secondary"
+          [attr.aria-label]="'Filters, ' + activeFilterCount() + ' active'"
+          (click)="openFilters()"
+        >
+          Filters
+          @if (activeFilterCount() > 0) {
+            <span class="badge">{{ activeFilterCount() }}</span>
+          }
+        </button>
+        <label class="sort">
+          <span class="visually-hidden">Sort by</span>
+          <select
+            class="control-soft control-soft-pill"
+            [value]="state.sortBy()"
+            (change)="onSortChange($any($event.target).value)"
+          >
+            @for (option of sortOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </div>
+
+    @if (activeFilterCount() > 0) {
+      <div class="active-filters" role="group" aria-label="Active filters">
+        @if (state.period(); as period) {
+          <button
+            type="button"
+            class="pill pill-sm"
+            [attr.aria-label]="'Remove filter ' + period"
+            (click)="removePeriod()"
+          >
+            {{ period }} <span aria-hidden="true">&times;</span>
+          </button>
+        }
+        @if (state.group(); as group) {
+          <button
+            type="button"
+            class="pill pill-sm"
+            [attr.aria-label]="'Remove filter ' + titleLabel(group)"
+            (click)="removeGroup()"
+          >
+            {{ titleLabel(group) }} <span aria-hidden="true">&times;</span>
+          </button>
+        }
+        @if (state.diet(); as diet) {
+          <button
+            type="button"
+            class="pill pill-sm"
+            [attr.aria-label]="'Remove filter ' + titleLabel(diet)"
+            (click)="removeDiet()"
+          >
+            {{ titleLabel(diet) }} <span aria-hidden="true">&times;</span>
+          </button>
+        }
+        <button type="button" class="pill pill-sm clear" (click)="clearAll()">Clear all</button>
+      </div>
+    }
+  </div>
+
+  @if (filtersOpen()) {
+    <app-dinosaur-filters-dialog
+      [resultCount]="filteredDinosaurs().length"
+      (close)="closeFilters()"
+    />
+  }
+
+  @if (loading()) {
+    <section class="list-loading" aria-live="polite" aria-busy="true">
+      <span class="visually-hidden">Loading...</span>
+      <ul class="list-grid skeleton-grid" aria-hidden="true">
+        @for (skeleton of skeletons; track skeleton) {
+          <li class="skeleton-tile"></li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (error()) {
+    <div class="list-error" role="alert">
+      <p>Could not load the extinct animals. Please try again later.</p>
+      <button type="button" class="btn btn-secondary" (click)="retry()">Try again</button>
+    </div>
+  }
+
+  @if (!loading() && !error() && filteredDinosaurs().length === 0) {
+    <div class="list-empty" role="status">
+      <p>No extinct animals match your filters.</p>
+      @if (activeFilterCount() > 0 || state.query().trim()) {
+        <button type="button" class="pill" (click)="clearAll()">Clear all</button>
+      }
+    </div>
+  }
+
+  @if (!loading() && !error() && filteredDinosaurs().length > 0) {
+    <section class="list-results">
+      <ul class="list-grid">
+        @for (dinosaur of sortedDinosaurs(); track dinosaur.id; let index = $index) {
+          <li class="list-tile">
+            @if (reviewLabel(dinosaur); as reviewStatus) {
+              <span
+                class="tile-review-status status-badge"
+                [class.is-rejected]="dinosaur.status === 'rejected'"
+                >{{ reviewStatus }}</span
+              >
+            }
+            <app-dinosaur-card
+              [dinosaur]="dinosaur"
+              [badge]="dinosaur.period"
+              [line]="cardLine(dinosaur)"
+              [priority]="index < 2"
+            />
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</section>

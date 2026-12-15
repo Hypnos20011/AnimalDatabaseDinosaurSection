@@ -1,0 +1,653 @@
+@if (submittedPending(); as dinosaur) {
+  <section class="submitted" role="status">
+    <h2>Thanks, your extinct animal was submitted</h2>
+    <p>
+      {{ dinosaur.commonName }} is waiting for admin approval. It will appear on the site once it is
+      approved.
+    </p>
+    <div class="submitted-actions">
+      <button type="button" class="btn btn-primary" (click)="addAnother()">
+        Add another extinct animal
+      </button>
+      <a class="btn btn-secondary" routerLink="/">Back to list</a>
+    </div>
+  </section>
+} @else {
+  <h2>{{ editing() ? 'Edit extinct animal' : 'Add extinct animal' }}</h2>
+  @if (loading()) {
+    <p class="hint">Loading...</p>
+  }
+
+  <div class="wiki-import">
+    <label>
+      Look up on Wikipedia
+      <input
+        type="text"
+        placeholder="Name or Wikipedia link, e.g. Dodo"
+        [value]="wikiQuery()"
+        (input)="wikiQuery.set($any($event.target).value)"
+        (keydown.enter)="fillIn()"
+      />
+    </label>
+    @if (isAdmin()) {
+      <p class="hint">
+        Fill in also writes an AI draft of the Profile and Did you know text. Each click costs a few
+        cents. It only fills empty text.
+      </p>
+    }
+    <button
+      type="button"
+      class="btn btn-primary import-submit"
+      [disabled]="importing() || drafting() || !wikiQuery().trim()"
+      (click)="fillIn()"
+    >
+      {{ importing() || drafting() ? 'Loading...' : 'Fill in' }}
+    </button>
+    @if (importMessage()) {
+      <p class="hint">{{ importMessage() }}</p>
+    }
+    @if (importError()) {
+      <p class="field-error">{{ importError() }}</p>
+    }
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <fieldset class="form-section general-facts">
+      <legend class="form-section-legend">
+        <span>General facts</span>
+        <button
+          type="button"
+          class="form-section-toggle"
+          [attr.aria-expanded]="sectionOpen('general')"
+          [attr.aria-label]="
+            sectionOpen('general') ? 'Collapse General facts' : 'Expand General facts'
+          "
+          (click)="toggleSection('general')"
+        >
+          <span aria-hidden="true">⌄</span>
+        </button>
+      </legend>
+      @if (sectionOpen('general')) {
+        <div class="form-section-content">
+          <label>
+            Common name *
+            <input type="text" formControlName="commonName" />
+          </label>
+          @if (error('commonName'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          @if (duplicates().length > 0) {
+            <div class="duplicate-warning span-all">
+              Already in the database:
+              @for (dinosaur of duplicates(); track dinosaur.id) {
+                <a [routerLink]="['/', dinosaur.id]">{{ dinosaur.commonName }}</a>
+                @if (shouldShowScientificName(dinosaur.commonName, dinosaur.scientificName)) {
+                  <span class="scientific">({{ dinosaur.scientificName }})</span>
+                }
+              }
+            </div>
+          }
+          <label>
+            Scientific name
+            <input type="text" formControlName="scientificName" (blur)="onScientificNameBlur()" />
+          </label>
+          @if (scientificNameConflict()) {
+            <p id="scientific-name-conflict" class="field-error" role="alert">
+              {{ scientificNameConflict() }}
+            </p>
+          }
+          @if (nearMatches().length > 0) {
+            <div class="duplicate-warning span-all">
+              Similar names already in the database:
+              @for (match of nearMatches(); track match.id) {
+                <a [routerLink]="['/', match.id]">{{ match.commonName }}</a>
+                @if (match.scientificName) {
+                  <span class="scientific">({{ match.scientificName }})</span>
+                }
+              }
+            </div>
+          }
+          <label>
+            Name meaning
+            <input type="text" formControlName="nameMeaning" />
+          </label>
+          <label>
+            Clade
+            <input type="text" formControlName="clade" />
+          </label>
+          <label>
+            Family
+            <input type="text" formControlName="family" />
+          </label>
+          <label>
+            Group *
+            <select formControlName="group">
+              <option value="">Choose</option>
+              @for (group of groups; track group) {
+                <option [value]="group">{{ titleLabel(group) }}</option>
+              }
+            </select>
+          </label>
+          @if (error('group'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <label>
+            Period *
+            <select formControlName="period">
+              <option value="">Choose</option>
+              @for (period of periods; track period) {
+                <option [value]="period">{{ period }}</option>
+              }
+            </select>
+          </label>
+          @if (error('period'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <label>
+            Period stage
+            <input type="text" formControlName="periodStage" />
+          </label>
+          <label>
+            Diet *
+            <select formControlName="diet">
+              <option value="">Choose</option>
+              @for (diet of diets; track diet) {
+                <option [value]="diet">{{ titleLabel(diet) }}</option>
+              }
+            </select>
+          </label>
+          @if (error('diet'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <label>
+            Locomotion *
+            <select formControlName="locomotion">
+              <option value="">Choose</option>
+              @for (locomotion of locomotions; track locomotion) {
+                <option [value]="locomotion">{{ titleLabel(locomotion) }}</option>
+              }
+            </select>
+          </label>
+          @if (error('locomotion'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend class="form-section-legend">
+        <span>Measurements</span>
+        <button
+          type="button"
+          class="form-section-toggle"
+          [attr.aria-expanded]="sectionOpen('measurements')"
+          [attr.aria-label]="
+            sectionOpen('measurements') ? 'Collapse Measurements' : 'Expand Measurements'
+          "
+          (click)="toggleSection('measurements')"
+        >
+          <span aria-hidden="true">⌄</span>
+        </button>
+      </legend>
+      @if (sectionOpen('measurements')) {
+        <div class="form-section-content">
+          <div class="range span-all">
+            <span>Length</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="min"
+              formControlName="lengthMin"
+              aria-label="Length minimum"
+            />
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="max"
+              formControlName="lengthMax"
+              aria-label="Length maximum"
+            />
+            <select formControlName="lengthUnit" aria-label="Length unit">
+              @for (unit of lengthUnits; track unit) {
+                <option [value]="unit">{{ unit }}</option>
+              }
+            </select>
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                [checked]="unknownSelected('length')"
+                (change)="toggleUnknown('length')"
+              />
+              Unknown
+            </label>
+          </div>
+          @if (error('length'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <div class="range span-all">
+            <span>Height</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="min"
+              formControlName="heightMin"
+              aria-label="Height minimum"
+            />
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="max"
+              formControlName="heightMax"
+              aria-label="Height maximum"
+            />
+            <select formControlName="heightUnit" aria-label="Height unit">
+              @for (unit of lengthUnits; track unit) {
+                <option [value]="unit">{{ unit }}</option>
+              }
+            </select>
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                [checked]="unknownSelected('height')"
+                (change)="toggleUnknown('height')"
+              />
+              Unknown
+            </label>
+          </div>
+          @if (error('height'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <div class="range span-all">
+            <span>Weight</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="min"
+              formControlName="weightMin"
+              aria-label="Weight minimum"
+            />
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="max"
+              formControlName="weightMax"
+              aria-label="Weight maximum"
+            />
+            <select formControlName="weightUnit" aria-label="Weight unit">
+              @for (unit of weightUnits; track unit) {
+                <option [value]="unit">{{ unit }}</option>
+              }
+            </select>
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                [checked]="unknownSelected('weight')"
+                (change)="toggleUnknown('weight')"
+              />
+              Unknown
+            </label>
+          </div>
+          @if (error('weight'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <div class="range span-all">
+            <span>Wingspan</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="min"
+              formControlName="wingspanMin"
+              aria-label="Wingspan minimum"
+            />
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="max"
+              formControlName="wingspanMax"
+              aria-label="Wingspan maximum"
+            />
+            <select formControlName="wingspanUnit" aria-label="Wingspan unit">
+              @for (unit of lengthUnits; track unit) {
+                <option [value]="unit">{{ unit }}</option>
+              }
+            </select>
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                [checked]="unknownSelected('wingspan')"
+                (change)="toggleUnknown('wingspan')"
+              />
+              Unknown
+            </label>
+          </div>
+          @if (error('wingspan'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <div class="range span-all">
+            <span>Lived (million years ago)</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="min"
+              formControlName="livedMin"
+              aria-label="Lived minimum"
+            />
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="max"
+              formControlName="livedMax"
+              aria-label="Lived maximum"
+            />
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                [checked]="unknownSelected('lived')"
+                (change)="toggleUnknown('lived')"
+              />
+              Unknown
+            </label>
+          </div>
+          @if (error('lived'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend class="form-section-legend">
+        <span>Fossils and discovery</span>
+        <button
+          type="button"
+          class="form-section-toggle"
+          [attr.aria-expanded]="sectionOpen('fossils')"
+          [attr.aria-label]="
+            sectionOpen('fossils')
+              ? 'Collapse Fossils and discovery'
+              : 'Expand Fossils and discovery'
+          "
+          (click)="toggleSection('fossils')"
+        >
+          <span aria-hidden="true">⌄</span>
+        </button>
+      </legend>
+      @if (sectionOpen('fossils')) {
+        <div class="form-section-content">
+          <div class="range-area-picker">
+            <span class="chip-label">Fossil areas</span>
+            <div class="filter-chips">
+              @for (area of fossilAreaOptions; track area.id) {
+                <button
+                  type="button"
+                  class="pill pill-sm"
+                  [attr.aria-pressed]="areaSelected(area.id)"
+                  (click)="toggleArea(area.id)"
+                >
+                  {{ area.name }}
+                </button>
+              }
+            </div>
+            @if (suggestion(); as current) {
+              <section class="range-suggestion-panel" aria-labelledby="suggestion-title">
+                <h3 id="suggestion-title">Trusted source suggestion</h3>
+                <p>
+                  {{ current.sourceLabel || 'Paleobiology Database' }}
+                  @if (current.period) {
+                    <span>{{ current.period }}</span>
+                  }
+                  @if (current.diet) {
+                    <span>{{ titleLabel(current.diet) }}</span>
+                  }
+                  @if (current.fossilRegion) {
+                    <span>{{ current.fossilRegion }}</span>
+                  }
+                </p>
+                <button type="button" class="btn btn-primary" (click)="useSuggestion()">
+                  Use suggestion
+                </button>
+              </section>
+            }
+            @if (admin.role() === 'tester') {
+              <p class="hint">Fossil areas are added when an admin approves the submission.</p>
+            }
+          </div>
+          @if (error('fossilAreas'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <label class="span-all">
+            Fossil region *
+            <input type="text" formControlName="fossilRegion" />
+          </label>
+          @if (error('fossilRegion'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <label>
+            Discovered year
+            <input type="text" inputmode="numeric" formControlName="discoveredYear" />
+          </label>
+          @if (error('discoveredYear'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <label>
+            Named by
+            <input type="text" formControlName="namedBy" />
+          </label>
+          <label>
+            Extinction year
+            <input type="text" inputmode="numeric" formControlName="extinctionYear" />
+          </label>
+          @if (error('extinctionYear'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend class="form-section-legend">
+        <span>Profile</span>
+        <button
+          type="button"
+          class="form-section-toggle"
+          [attr.aria-expanded]="sectionOpen('story')"
+          [attr.aria-label]="sectionOpen('story') ? 'Collapse Profile' : 'Expand Profile'"
+          (click)="toggleSection('story')"
+        >
+          <span aria-hidden="true">⌄</span>
+        </button>
+      </legend>
+      @if (sectionOpen('story')) {
+        <div class="form-section-content">
+          <label class="span-all">
+            Profile
+            <textarea formControlName="profile" rows="5"></textarea>
+          </label>
+          <label class="span-all">
+            Fun fact
+            <textarea formControlName="funFact" rows="3"></textarea>
+          </label>
+          <label class="span-all">
+            Source link
+            <input type="url" formControlName="sourceUrl" placeholder="https://" />
+          </label>
+          @if (error('sourceUrl'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          @if (pendingDraft()) {
+            <section class="ai-draft-confirmation span-all" aria-label="Replace the profile text">
+              <p>
+                The Profile box already has text. Replace the Profile and Did you know text with the
+                AI draft?
+              </p>
+              <button type="button" class="btn btn-primary" (click)="acceptDraft()">
+                Yes, replace it
+              </button>
+              <button type="button" class="btn btn-secondary" (click)="keepDraftText()">
+                No, keep mine
+              </button>
+            </section>
+          }
+          @for (warning of plausibilityWarnings(); track warning.key) {
+            <p class="hint span-all">{{ warning.question }} {{ warning.detail }}</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section photos-facts">
+      <legend class="form-section-legend">
+        <span>Photos</span>
+        <button
+          type="button"
+          class="form-section-toggle"
+          [attr.aria-expanded]="sectionOpen('photos')"
+          [attr.aria-label]="sectionOpen('photos') ? 'Collapse Photos' : 'Expand Photos'"
+          (click)="toggleSection('photos')"
+        >
+          <span aria-hidden="true">⌄</span>
+        </button>
+      </legend>
+      @if (sectionOpen('photos')) {
+        <div class="form-section-content" formArrayName="images">
+          <app-commons-photo-picker
+            [scientificName]="scientificNameValue()"
+            [animalId]="editingId()"
+            [existingPhotoCount]="filledPhotoCount()"
+            [existingKeys]="existingPhotoKeys()"
+            [isOpen]="photoPickerOpen()"
+            (candidatesChosen)="addChosenPhotos($event)"
+          />
+          @for (image of form.controls.images.controls; track $index) {
+            <fieldset
+              class="photo-card image-row"
+              [class.is-drop-target]="dropTarget() === $index"
+              [formGroupName]="$index"
+              draggable="true"
+              (dragstart)="startImageDrag($event, $index)"
+              (dragover)="imageDragOver($event, $index)"
+              (drop)="dropImage($event, $index)"
+              (dragend)="draggedIndex.set(null); dropTarget.set(null)"
+            >
+              <legend>Photo {{ $index + 1 }}</legend>
+              <div class="image-row-toolbar">
+                @if ($index > 0) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="makeMainPhoto($index)"
+                  >
+                    Make main photo
+                  </button>
+                }
+              </div>
+              <label>
+                Kind
+                <select formControlName="kind">
+                  @for (kind of imageKinds; track kind.value) {
+                    <option [value]="kind.value">{{ kind.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                Image link
+                <input type="url" formControlName="url" placeholder="https://" />
+              </label>
+              <label>
+                Caption
+                <input type="text" formControlName="caption" />
+              </label>
+              <label>
+                Credit
+                <input type="text" formControlName="attribution" />
+              </label>
+              <label>
+                Source page
+                <input type="url" formControlName="sourcePageUrl" />
+              </label>
+              <label>
+                Licence
+                <input type="text" formControlName="licenseName" />
+              </label>
+              <label>
+                Licence link
+                <input type="url" formControlName="licenseUrl" />
+              </label>
+              <label>
+                Focus X
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  formControlName="focusX"
+                  placeholder="0-100"
+                />
+              </label>
+              <label>
+                Focus Y
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  formControlName="focusY"
+                  placeholder="0-100"
+                />
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="removeImage($index)">
+                Remove photo
+              </button>
+            </fieldset>
+          }
+          @if (error('images'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+          <button type="button" class="btn btn-secondary" (click)="addImage()">Add photo</button>
+        </div>
+      }
+    </fieldset>
+
+    @if (saveError()) {
+      <p class="field-error" role="alert">{{ saveError() }}</p>
+    }
+
+    @if (admin.role() === 'admin' && status() === 'pending') {
+      <section class="review-box" aria-label="Review submission">
+        <h3>Review</h3>
+        <div class="submitted-actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="reviewing()"
+            (click)="approve()"
+          >
+            Approve
+          </button>
+          <label class="span-all">
+            Rejection note
+            <textarea
+              [value]="rejectNote()"
+              (input)="rejectNote.set($any($event.target).value)"
+            ></textarea>
+          </label>
+          <button type="button" class="btn btn-danger" [disabled]="reviewing()" (click)="reject()">
+            Reject
+          </button>
+        </div>
+      </section>
+    }
+
+    <div class="submitted-actions">
+      <button type="submit" class="btn btn-primary" [disabled]="saving() || loading()">
+        {{ saving() ? 'Saving...' : editing() ? 'Save extinct animal' : 'Add extinct animal' }}
+      </button>
+      <a class="btn btn-secondary" routerLink="/">Cancel</a>
+    </div>
+  </form>
+  <app-confirm-dialog
+    [open]="suggestionConfirmOpen()"
+    title="Replace the current details?"
+    message="Period, diet, fossil areas and the other filled fields will be replaced by the suggestion."
+    confirmLabel="Replace"
+    (confirmed)="confirmSuggestion()"
+    (cancelled)="cancelSuggestion()"
+  />
+}

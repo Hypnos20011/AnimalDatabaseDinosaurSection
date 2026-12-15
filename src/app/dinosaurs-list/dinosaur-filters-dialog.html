@@ -1,0 +1,70 @@
+<div class="modal-backdrop" (click)="close.emit()">
+  <div
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="filters-title"
+    (click)="$event.stopPropagation()"
+    (keydown)="onDialogKeydown($event)"
+  >
+    <div class="modal-header">
+      <h3 id="filters-title">Filters</h3>
+      <button
+        #closeButton
+        type="button"
+        class="close icon-button"
+        aria-label="Close"
+        (click)="close.emit()"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="filters">
+      <div class="filter-chips">
+        <span class="chip-label">Group:</span>
+        @for (group of groups; track group) {
+          <button
+            type="button"
+            class="pill pill-sm"
+            [attr.aria-pressed]="isGroupActive(group)"
+            (click)="toggleGroup(group)"
+          >
+            {{ titleLabel(group) }}
+          </button>
+        }
+      </div>
+      <div class="filter-chips">
+        <span class="chip-label">Period:</span>
+        @for (period of periods; track period) {
+          <button
+            type="button"
+            class="pill pill-sm"
+            [attr.aria-pressed]="isPeriodActive(period)"
+            (click)="togglePeriod(period)"
+          >
+            {{ period }}
+          </button>
+        }
+      </div>
+      <div class="filter-chips">
+        <span class="chip-label">Diet:</span>
+        @for (diet of diets; track diet) {
+          <button
+            type="button"
+            class="pill pill-sm"
+            [attr.aria-pressed]="isDietActive(diet)"
+            (click)="toggleDiet(diet)"
+          >
+            {{ titleLabel(diet) }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="clearAll()">Clear all</button>
+      <button type="button" class="btn btn-primary" (click)="close.emit()">
+        {{ showLabel() }}
+      </button>
+    </div>
+  </div>
+</div>

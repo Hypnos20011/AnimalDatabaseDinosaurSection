@@ -1,0 +1,9 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+:host .footer-licences[open] .footer-licences-chevron {
+  transform: rotate(180deg);
+}

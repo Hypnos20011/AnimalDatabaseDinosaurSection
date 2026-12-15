@@ -1,0 +1,258 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.intro {
+  display: grid;
+  grid-template: 'text photo' / minmax(0, 1fr) minmax(22rem, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.hero {
+  grid-area: photo;
+  min-width: 0;
+  margin: 0;
+}
+
+.hero-frame {
+  position: relative;
+  width: 100%;
+  max-width: min(100%, 960px);
+  max-height: min(82vh, 960px);
+  aspect-ratio: 3 / 2;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--color-surface-muted);
+}
+
+.placeholder-frame {
+  display: grid;
+}
+
+.hero-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--color-surface);
+}
+
+.gallery-controls {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.gallery-arrow {
+  pointer-events: auto;
+}
+
+.gallery-arrow.photo-nav-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.gallery-counter {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+}
+
+.hero-caption,
+.image-credit {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.intro-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.detail-header .kicker {
+  margin: 0 0 0.5rem;
+}
+
+.detail-header h2 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(2.25rem, 4.2vw + 0.5rem, 3.25rem);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.detail-header h2.is-scientific-title,
+.detail-header .sci {
+  font-style: italic;
+}
+
+.detail-header .sci {
+  display: block;
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+}
+
+.review-note {
+  margin: 0.75rem 0;
+  color: var(--color-muted);
+  white-space: pre-line;
+}
+
+.trait-pills,
+.habitat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trait-pills .pill,
+.habitat-chips .pill {
+  cursor: default;
+}
+
+.trait-pills a.pill {
+  cursor: pointer;
+}
+
+.facts {
+  margin: 1.25rem 0;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.5rem;
+}
+
+.fact {
+  min-width: 0;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.fact dt,
+.extra-detail dt {
+  margin: 0 0 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.fact dd,
+.extra-detail dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.fact-source {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.35;
+  text-transform: none;
+}
+
+.stat.is-empty dd {
+  color: var(--color-muted);
+}
+
+.stat-habitats {
+  grid-column: 1 / -1;
+}
+
+.more {
+  margin-bottom: 0.75rem;
+}
+
+.extra {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 1.5rem;
+  margin: 0;
+}
+
+.more-details {
+  margin-top: 1.5rem;
+}
+
+.extra-detail {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.extra-detail.extra-wide {
+  grid-column: 1 / -1;
+}
+
+.extra-detail dd {
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.extra-detail.extra-wide dd {
+  max-width: 70ch;
+}
+
+@media (max-width: 899px) {
+  .intro {
+    grid-template:
+      'photo'
+      'text' / minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+
+  .hero-frame {
+    max-width: calc(55vh * 1.5);
+    max-height: 55vh;
+  }
+}
+
+@media (max-width: 700px) {
+  .extra {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .stats-grid {
+    gap: 0 0.75rem;
+  }
+
+  .fact dd {
+    font-size: 1.05rem;
+  }
+
+  .extra {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,300 @@
+:host {
+  display: block;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  font-weight: 400;
+}
+
+label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  align-self: end;
+  min-height: 2.5rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+label.checkbox input {
+  width: 1.1rem;
+}
+
+.range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 0.35rem 0.5rem;
+  align-items: end;
+}
+
+.range span {
+  grid-column: 1 / -1;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.range select {
+  min-width: 4.5rem;
+}
+
+.range input {
+  min-width: 0;
+}
+
+textarea.autogrow {
+  field-sizing: content;
+  min-height: var(--control-h);
+  padding: 0.3rem 0.75rem;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: hidden;
+}
+
+@supports not (field-sizing: content) {
+  textarea.autogrow {
+    min-height: 4.5rem;
+    resize: vertical;
+    overflow-y: auto;
+  }
+}
+
+.field-error {
+  margin: 0;
+}
+
+form > .field-error {
+  margin-top: -0.5rem;
+}
+
+.hint {
+  margin: 0;
+}
+
+.images {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.images legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+}
+
+.image-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.image-row.is-drop-target {
+  border-color: var(--color-accent);
+}
+
+.image-row-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.image-row-toolbar .btn {
+  min-height: 44px;
+}
+
+.image-actions {
+  display: flex;
+}
+
+.preview-container {
+  position: relative;
+  align-self: flex-start;
+  width: min(100%, 280px);
+}
+
+.preview-frame {
+  position: relative;
+  display: block;
+  align-self: flex-start;
+  width: min(100%, 280px);
+  aspect-ratio: 7 / 5;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.preview-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--color-muted);
+  font-weight: 400;
+  text-align: center;
+}
+
+.preview-frame > .field-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.wiki-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
+}
+
+.wiki-import label {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
+.wiki-import p {
+  flex-basis: 100%;
+}
+
+.import-warnings,
+.duplicate-warning {
+  border: 1px solid var(--color-warning-border);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: 0.9rem;
+}
+
+.import-warnings {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.6rem 0.8rem 0.6rem 1.8rem;
+}
+
+.import-warnings li + li {
+  margin-top: 0.25rem;
+}
+
+.duplicate-warning {
+  margin-top: -0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.duplicate-warning a {
+  margin-left: 0.4rem;
+  font-weight: 600;
+  color: var(--color-warning-text);
+}
+
+.duplicate-warning .scientific {
+  font-style: italic;
+}
+
+.ai-draft-spinner {
+  display: inline-block;
+  width: 0.9rem;
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ai-draft-spin 0.8s linear infinite;
+}
+
+@keyframes ai-draft-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-draft-spinner {
+    animation: none;
+  }
+}
+
+@media (min-width: 720px) {
+  form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  form > .field-error,
+  .duplicate-warning,
+  .ai-draft-panel,
+  label:has(textarea),
+  .images,
+  .actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  form {
+    padding: 1.1rem;
+  }
+
+  .wiki-import {
+    padding: 0.9rem 1rem;
+  }
+
+  .wiki-import .import-submit {
+    width: 100%;
+  }
+
+  .fact-measurements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fact-measurements select {
+    grid-column: 1 / -1;
+  }
+}

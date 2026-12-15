@@ -1,0 +1,36 @@
+<a [routerLink]="['/', dinosaur().id]" class="animal-card no-lift" [class.no-photo]="!showImage()">
+  <span aria-hidden="true" class="image-frame">
+    @if (showImage()) {
+      <img
+        (error)="onImageError()"
+        [attr.fetchpriority]="priority() ? 'high' : null"
+        [attr.height]="imageSource()?.height"
+        [attr.loading]="priority() ? 'eager' : 'lazy'"
+        [attr.srcset]="imageSource()?.srcset"
+        [attr.width]="imageSource()?.width"
+        [src]="imageSource()?.src"
+        [style.object-position]="imageObjectPosition()"
+        alt=""
+        class="main-photo"
+        decoding="async"
+        sizes="(max-width: 600px) 50vw, 320px"
+      />
+    } @else {
+      <app-photo-placeholder />
+    }
+  </span>
+  <div class="card-content">
+    <div class="card-copy">
+      <h3 [class]="cardNameClass()">{{ dinosaur().commonName }}</h3>
+      @if (displaySubtitle(); as subtitleText) {
+        <em class="scientific-name">{{ subtitleText }}</em>
+      }
+      @if (badge()) {
+        <span class="card-badge">{{ badge() }}</span>
+      }
+      @if (line()) {
+        <span class="card-line">{{ line() }}</span>
+      }
+    </div>
+  </div>
+</a>

@@ -1,24 +1,25 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-    })
-      .compileComponents();
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient()],
+    }).compileComponents();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
+  it('uses the Unusual Animals header and links home and the dinosaur list', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, AnimalDatabaseDinosaur');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent).toContain('Unusual Animals');
+    expect(element.querySelector('.brand')?.getAttribute('href')).toBe('/');
+    expect(element.querySelector('.footer-links a')?.getAttribute('href')).toBe('/');
+    expect(element.textContent).toContain('Extinct animals');
+    expect(element.textContent).toContain('Wikimedia Commons');
   });
 });
