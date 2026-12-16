@@ -29,7 +29,7 @@ import { ConfirmDialog } from '../shared-form/confirm-dialog/confirm-dialog';
 import { MeasurementRangeFields } from '../shared-form/measurement-range-fields/measurement-range-fields';
 import { DinosaurService } from '../shared/dinosaur.service';
 import { photoKeys } from '../shared/photo-identity';
-import { splitProfile } from '../shared/profile';
+import { composeProfile, splitProfile } from '../shared/profile';
 import { shouldShowScientificName } from '../shared/scientific-name';
 import {
   chooseDisplayUnit,
@@ -76,13 +76,13 @@ export class DinosaurForm {
   protected readonly groups = GROUPS;
   protected readonly diets = DIETS;
   protected readonly locomotions = LOCOMOTIONS;
-  protected readonly unknownFactKeys = UNKNOWN_FACTS;
   protected readonly fossilAreaOptions = FOSSIL_AREAS;
   protected readonly imageKinds = IMAGE_KINDS;
   protected readonly titleLabel = titleLabel;
   protected readonly shouldShowScientificName = shouldShowScientificName;
   protected readonly lengthUnits: MeasurementUnit[] = ['mm', 'cm', 'm'];
   protected readonly weightUnits: MeasurementUnit[] = ['g', 'kg'];
+  private readonly removedMeasurements = new Map<UnknownFact, MeasurementSnapshot>();
 
   protected measurementControl(name: string): FormControl {
     return this.form.get(name) as FormControl;
@@ -90,6 +90,33 @@ export class DinosaurForm {
 
   protected measurementUnitOptions(units: MeasurementUnit[]) {
     return units.map((value) => ({ value, label: value }));
+  }
+
+  protected measurementFields(fact: UnknownFact): { min: string; max: string; unit: string | null } {
+    const [min, max] = measureFields(fact);
+    return { min, max, unit: measureUnitField(fact) };
+  }
+
+  protected measurementLabel(fact: UnknownFact): string {
+    return fact === 'lived' ? 'Lived (million years ago)' : titleLabel(fact);
+  }
+
+  protected measurementUnits(fact: UnknownFact): MeasurementUnit[] {
+    return fact === 'weight' ? this.weightUnits : this.lengthUnits;
+  }
+
+  protected isEmptyMeasurement(fact: UnknownFact): boolean {
+    if (this.unknownSelected(fact)) return false;
+    const [min, max] = measureFields(fact);
+    return (
+      !String(this.form.get(min)?.value ?? '').trim() &&
+      !String(this.form.get(max)?.value ?? '').trim()
+    );
+  }
+
+  protected addableFacts(): UnknownFact[] {
+    const visible = new Set(this.measurementRows());
+    return MEASUREMENT_ORDER.filter((fact) => !visible.has(fact));
   }
 
   readonly form = this.formBuilder.nonNullable.group({
@@ -131,11 +158,12 @@ export class DinosaurForm {
   protected readonly unknownFacts = signal<UnknownFact[]>([]);
   protected readonly openSections = signal({
     general: true,
-    measurements: true,
     fossils: true,
-    story: true,
     photos: true,
   });
+  protected readonly measurementRows = signal<UnknownFact[]>([...MEASUREMENT_ORDER]);
+  protected readonly addFactMenuOpen = signal(false);
+  protected readonly profileText = signal('');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
@@ -151,6 +179,7 @@ export class DinosaurForm {
   protected readonly drafting = signal(false);
   protected readonly importMessage = signal('');
   protected readonly importError = signal('');
+  protected readonly draftError = signal('');
   protected readonly scientificNameConflict = signal('');
   protected readonly nearMatches = signal<
     { id: number; commonName: string; scientificName: string | null }[]
@@ -158,7 +187,7 @@ export class DinosaurForm {
   protected readonly suggestion = signal<DinosaurTrustedSuggestion | null>(null);
   protected readonly suggestionConfirmOpen = signal(false);
   protected readonly pendingDraft = signal<DinosaurTextDraft | null>(null);
-  protected readonly photoPickerOpen = signal(true);
+  protected readonly photoPickerOpen = signal(false);
   protected readonly draggedIndex = signal<number | null>(null);
   protected readonly dropTarget = signal<number | null>(null);
   protected readonly plausibilityWarnings = computed(() => {
@@ -225,6 +254,8 @@ export class DinosaurForm {
 
   constructor() {
     this.form.valueChanges.subscribe(() => this.formVersion.update((version) => version + 1));
+    this.form.controls.profile.valueChanges.subscribe(() => this.syncProfileText());
+    this.form.controls.funFact.valueChanges.subscribe(() => this.syncProfileText());
     this.dinosaursApi.getAll().subscribe({
       next: (dinosaurs) => this.catalog.set(dinosaurs),
       error: () => this.catalog.set([]),
@@ -264,21 +295,93 @@ export class DinosaurForm {
   }
 
   protected toggleUnknown(fact: UnknownFact): void {
-    const selected = this.unknownFacts().includes(fact);
+    this.setUnknownFact(fact, !this.unknownSelected(fact));
+  }
+
+  protected removeMeasurement(fact: UnknownFact): void {
+    if (!this.measurementRows().includes(fact)) return;
+    const [min, max] = measureFields(fact);
+    const unit = measureUnitField(fact);
+    this.removedMeasurements.set(fact, {
+      min: String(this.form.get(min)?.value ?? ''),
+      max: String(this.form.get(max)?.value ?? ''),
+      unit: unit ? String(this.form.get(unit)?.value ?? '') : null,
+      wasUnknown: this.unknownSelected(fact),
+    });
+    if (!this.unknownSelected(fact)) this.setUnknownFact(fact, true);
+    this.measurementRows.update((rows) => rows.filter((item) => item !== fact));
+  }
+
+  protected addMeasurement(fact: UnknownFact): void {
+    if (this.measurementRows().includes(fact)) return;
+    const snapshot = this.removedMeasurements.get(fact);
+    const [min, max] = measureFields(fact);
+    const unit = measureUnitField(fact);
+    if (snapshot?.wasUnknown) {
+      this.form.get(min)?.setValue(snapshot.min);
+      this.form.get(max)?.setValue(snapshot.max);
+      if (unit && snapshot.unit !== null) this.form.get(unit)?.setValue(snapshot.unit);
+      this.setUnknownFact(fact, true);
+    } else {
+      this.setUnknownFact(fact, false);
+      this.form.get(min)?.setValue(snapshot?.min ?? '');
+      this.form.get(max)?.setValue(snapshot?.max ?? '');
+      if (unit && snapshot?.unit !== null && snapshot?.unit !== undefined) {
+        this.form.get(unit)?.setValue(snapshot.unit);
+      }
+    }
+    this.removedMeasurements.delete(fact);
+    this.measurementRows.update((rows) =>
+      MEASUREMENT_ORDER.filter((item) => rows.includes(item) || item === fact),
+    );
+    this.addFactMenuOpen.set(false);
+  }
+
+  protected togglePhotoPicker(): void {
+    this.photoPickerOpen.update((open) => !open);
+  }
+
+  protected canRedraftText(): boolean {
+    return (
+      !!this.form.controls.commonName.value.trim() ||
+      !!this.form.controls.scientificName.value.trim()
+    );
+  }
+
+  protected redraftText(): void {
+    const name =
+      this.form.controls.commonName.value.trim() || this.form.controls.scientificName.value.trim();
+    if (name) this.requestDraft(name);
+  }
+
+  protected updateProfileText(value: string): void {
+    const parts = splitProfile(value);
+    this.form.controls.profile.setValue(parts.text);
+    this.form.controls.funFact.setValue(parts.funFact);
+    this.profileText.set(value);
+  }
+
+  protected areaName(id: string): string {
+    return this.fossilAreaOptions.find((area) => area.id === id)?.name ?? id;
+  }
+
+  private setUnknownFact(fact: UnknownFact, unknown: boolean): void {
+    const selected = this.unknownSelected(fact);
+    if (selected === unknown) return;
     this.unknownFacts.update((facts) =>
-      selected ? facts.filter((item) => item !== fact) : [...facts, fact],
+      unknown ? [...facts, fact] : facts.filter((item) => item !== fact),
     );
     const [min, max] = measureFields(fact);
     const minControl = this.form.get(min);
     const maxControl = this.form.get(max);
-    if (selected) {
-      minControl?.enable();
-      maxControl?.enable();
-    } else {
+    if (unknown) {
       minControl?.setValue('');
       maxControl?.setValue('');
       minControl?.disable();
       maxControl?.disable();
+    } else {
+      minControl?.enable();
+      maxControl?.enable();
     }
   }
 
@@ -547,8 +650,18 @@ export class DinosaurForm {
     this.errors.set({});
     this.fossilAreas.set([]);
     this.unknownFacts.set([]);
+    for (const fact of UNKNOWN_FACTS) {
+      const [min, max] = measureFields(fact);
+      this.form.get(min)?.enable();
+      this.form.get(max)?.enable();
+    }
     this.factSources.set([]);
     this.status.set('');
+    this.measurementRows.set([...MEASUREMENT_ORDER]);
+    this.removedMeasurements.clear();
+    this.addFactMenuOpen.set(false);
+    this.draftError.set('');
+    this.photoPickerOpen.set(false);
     this.form.reset({
       lengthUnit: 'm',
       heightUnit: 'm',
@@ -561,6 +674,7 @@ export class DinosaurForm {
 
   private requestDraft(query: string): void {
     if (!this.isAdmin() || this.drafting()) return;
+    this.draftError.set('');
     this.drafting.set(true);
     this.formApi
       .draftTexts({
@@ -581,7 +695,7 @@ export class DinosaurForm {
         },
         error: (error: unknown) => {
           this.drafting.set(false);
-          this.importError.set(
+          this.draftError.set(
             error instanceof HttpErrorResponse && error.status === 403
               ? 'The AI draft needs the admin key.'
               : apiErrorMessage(error, 'The AI draft failed. Try again.'),
@@ -793,6 +907,8 @@ export class DinosaurForm {
       UNKNOWN_FACTS.includes(fact as UnknownFact),
     );
     this.unknownFacts.set(unknown);
+    this.measurementRows.set([...MEASUREMENT_ORDER]);
+    this.removedMeasurements.clear();
     for (const fact of UNKNOWN_FACTS) {
       const [min, max] = measureFields(fact);
       if (unknown.includes(fact)) {
@@ -831,6 +947,12 @@ export class DinosaurForm {
       focusY: image?.focusY === null || image?.focusY === undefined ? '' : String(image.focusY),
     });
   }
+
+  private syncProfileText(): void {
+    this.profileText.set(
+      composeProfile(this.form.controls.profile.value, this.form.controls.funFact.value),
+    );
+  }
 }
 
 function measureFields(fact: UnknownFact): [string, string] {
@@ -863,7 +985,24 @@ function roundDisplay(value: number): number {
   return Number(value.toPrecision(6));
 }
 
-type FormSection = 'general' | 'measurements' | 'fossils' | 'story' | 'photos';
+type FormSection = 'general' | 'fossils' | 'photos';
+
+const MEASUREMENT_ORDER: readonly UnknownFact[] = ['length', 'height', 'weight', 'wingspan', 'lived'];
+
+interface MeasurementSnapshot {
+  min: string;
+  max: string;
+  unit: string | null;
+  wasUnknown: boolean;
+}
+
+function measureUnitField(fact: UnknownFact): string | null {
+  if (fact === 'lived') return null;
+  if (fact === 'length') return 'lengthUnit';
+  if (fact === 'height') return 'heightUnit';
+  if (fact === 'weight') return 'weightUnit';
+  return 'wingspanUnit';
+}
 
 function normalize(value: string | null | undefined): string {
   return (value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');

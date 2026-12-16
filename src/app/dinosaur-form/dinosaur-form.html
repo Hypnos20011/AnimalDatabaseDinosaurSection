@@ -171,139 +171,76 @@
           @if (error('locomotion'); as message) {
             <p class="field-error" role="alert">{{ message }}</p>
           }
-        </div>
-      }
-    </fieldset>
-
-    <fieldset class="form-section">
-      <legend class="form-section-legend">
-        <span>Measurements</span>
-        <button
-          type="button"
-          class="form-section-toggle"
-          [attr.aria-expanded]="sectionOpen('measurements')"
-          [attr.aria-label]="
-            sectionOpen('measurements') ? 'Collapse Measurements' : 'Expand Measurements'
-          "
-          (click)="toggleSection('measurements')"
-        >
-          <span aria-hidden="true">⌄</span>
-        </button>
-      </legend>
-      @if (sectionOpen('measurements')) {
-        <div class="form-section-content">
-          <div class="range span-all">
-            <span>Length</span>
-            <app-measurement-range-fields
-              [minControl]="measurementControl('lengthMin')"
-              [maxControl]="measurementControl('lengthMax')"
-              [unitControl]="measurementControl('lengthUnit')"
-              [unitOptions]="measurementUnitOptions(lengthUnits)"
-              minLabel="Length minimum"
-              maxLabel="Length maximum"
-              unitLabel="Length unit"
-            />
-            <label class="checkbox">
-              <input
-                type="checkbox"
-                [checked]="unknownSelected('length')"
-                (change)="toggleUnknown('length')"
-              />
-              Unknown
-            </label>
-          </div>
-          @if (error('length'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
-          }
-          <div class="range span-all">
-            <span>Height</span>
-            <app-measurement-range-fields
-              [minControl]="measurementControl('heightMin')"
-              [maxControl]="measurementControl('heightMax')"
-              [unitControl]="measurementControl('heightUnit')"
-              [unitOptions]="measurementUnitOptions(lengthUnits)"
-              minLabel="Height minimum"
-              maxLabel="Height maximum"
-              unitLabel="Height unit"
-            />
-            <label class="checkbox">
-              <input
-                type="checkbox"
-                [checked]="unknownSelected('height')"
-                (change)="toggleUnknown('height')"
-              />
-              Unknown
-            </label>
-          </div>
-          @if (error('height'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
-          }
-          <div class="range span-all">
-            <span>Weight</span>
-            <app-measurement-range-fields
-              [minControl]="measurementControl('weightMin')"
-              [maxControl]="measurementControl('weightMax')"
-              [unitControl]="measurementControl('weightUnit')"
-              [unitOptions]="measurementUnitOptions(weightUnits)"
-              minLabel="Weight minimum"
-              maxLabel="Weight maximum"
-              unitLabel="Weight unit"
-            />
-            <label class="checkbox">
-              <input
-                type="checkbox"
-                [checked]="unknownSelected('weight')"
-                (change)="toggleUnknown('weight')"
-              />
-              Unknown
-            </label>
-          </div>
-          @if (error('weight'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
-          }
-          <div class="range span-all">
-            <span>Wingspan</span>
-            <app-measurement-range-fields
-              [minControl]="measurementControl('wingspanMin')"
-              [maxControl]="measurementControl('wingspanMax')"
-              [unitControl]="measurementControl('wingspanUnit')"
-              [unitOptions]="measurementUnitOptions(lengthUnits)"
-              minLabel="Wingspan minimum"
-              maxLabel="Wingspan maximum"
-              unitLabel="Wingspan unit"
-            />
-            <label class="checkbox">
-              <input
-                type="checkbox"
-                [checked]="unknownSelected('wingspan')"
-                (change)="toggleUnknown('wingspan')"
-              />
-              Unknown
-            </label>
-          </div>
-          @if (error('wingspan'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
-          }
-          <div class="range span-all">
-            <span>Lived (million years ago)</span>
-            <app-measurement-range-fields
-              [minControl]="measurementControl('livedMin')"
-              [maxControl]="measurementControl('livedMax')"
-              minLabel="Lived minimum"
-              maxLabel="Lived maximum"
-            />
-            <label class="checkbox">
-              <input
-                type="checkbox"
-                [checked]="unknownSelected('lived')"
-                (change)="toggleUnknown('lived')"
-              />
-              Unknown
-            </label>
-          </div>
-          @if (error('lived'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
-          }
+          <section class="animal-facts" aria-labelledby="measurements-title">
+            <h3 id="measurements-title">Measurements</h3>
+            @for (kind of measurementRows(); track kind) {
+              @let fields = measurementFields(kind);
+              <div class="range fact-row" [attr.data-measurement]="kind">
+                <strong class="fact-row-name">{{ measurementLabel(kind) }}</strong>
+                <div class="fact-measurements">
+                  <app-measurement-range-fields
+                    class="animal-measurement-fields"
+                    [minControl]="measurementControl(fields.min)"
+                    [maxControl]="measurementControl(fields.max)"
+                    [unitControl]="fields.unit ? measurementControl(fields.unit) : null"
+                    [unitOptions]="
+                      fields.unit ? measurementUnitOptions(measurementUnits(kind)) : []
+                    "
+                    [minLabel]="measurementLabel(kind) + ' minimum'"
+                    [maxLabel]="measurementLabel(kind) + ' maximum'"
+                    [unitLabel]="measurementLabel(kind) + ' unit'"
+                  />
+                </div>
+                <label class="checkbox unknown-fact">
+                  <input
+                    type="checkbox"
+                    [checked]="unknownSelected(kind)"
+                    (change)="toggleUnknown(kind)"
+                  />
+                  Unknown
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm remove-fact"
+                  [attr.aria-label]="'Remove ' + measurementLabel(kind)"
+                  (click)="removeMeasurement(kind)"
+                >
+                  ×
+                </button>
+                @if (error(kind); as message) {
+                  <p class="field-error" role="alert">{{ message }}</p>
+                }
+                @if (isEmptyMeasurement(kind)) {
+                  <p class="hint">Fill in, tick Unknown, or remove</p>
+                }
+              </div>
+            }
+            @if (addableFacts().length > 0) {
+              <button
+                type="button"
+                class="btn btn-secondary add-fact-button"
+                aria-controls="add-fact-menu"
+                [attr.aria-expanded]="addFactMenuOpen()"
+                (click)="addFactMenuOpen.update((open) => !open)"
+              >
+                + Add a fact
+              </button>
+              @if (addFactMenuOpen()) {
+                <div
+                  id="add-fact-menu"
+                  class="add-fact-menu"
+                  role="group"
+                  aria-label="Add an extinct animal fact"
+                >
+                  @for (kind of addableFacts(); track kind) {
+                    <button type="button" class="btn btn-secondary" (click)="addMeasurement(kind)">
+                      {{ measurementLabel(kind) }}
+                    </button>
+                  }
+                </div>
+              }
+            }
+          </section>
         </div>
       }
     </fieldset>
@@ -327,23 +264,50 @@
       </legend>
       @if (sectionOpen('fossils')) {
         <div class="form-section-content">
-          <div class="range-area-picker">
-            <span class="chip-label">Fossil areas</span>
-            <div class="filter-chips">
+          <fieldset
+            class="range-area-picker"
+            tabindex="-1"
+            [attr.aria-invalid]="error('fossilAreas') ? 'true' : null"
+            [attr.aria-describedby]="error('fossilAreas') ? 'fossil-area-error' : null"
+          >
+            <legend>Fossil areas</legend>
+            <div class="range-area-options">
               @for (area of fossilAreaOptions; track area.id) {
-                <button
-                  type="button"
-                  class="pill pill-sm"
-                  [attr.aria-pressed]="areaSelected(area.id)"
-                  (click)="toggleArea(area.id)"
+                <label
+                  class="habitat-type-option"
+                  [class.is-selected]="areaSelected(area.id)"
                 >
-                  {{ area.name }}
-                </button>
+                  <input
+                    type="checkbox"
+                    [checked]="areaSelected(area.id)"
+                    (change)="toggleArea(area.id)"
+                  />
+                  <span>{{ area.name }}</span>
+                </label>
               }
             </div>
+            @if (fossilAreas().length > 0) {
+              <ul class="selected-range-areas" aria-label="Selected fossil areas">
+                @for (id of fossilAreas(); track id) {
+                  <li>
+                    <span>{{ areaName(id) }}</span>
+                    <button
+                      type="button"
+                      class="chip-remove"
+                      [attr.aria-label]="'Remove ' + areaName(id)"
+                      (click)="toggleArea(id)"
+                    >
+                      ×
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
             @if (suggestion(); as current) {
               <section class="range-suggestion-panel" aria-labelledby="suggestion-title">
-                <h3 id="suggestion-title">Trusted source suggestion</h3>
+                <div class="range-suggestion-heading">
+                  <h3 id="suggestion-title">Trusted source suggestion</h3>
+                </div>
                 <p>
                   {{ current.sourceLabel || 'Paleobiology Database' }}
                   @if (current.period) {
@@ -364,9 +328,9 @@
             @if (admin.role() === 'tester') {
               <p class="hint">Fossil areas are added when an admin approves the submission.</p>
             }
-          </div>
+          </fieldset>
           @if (error('fossilAreas'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
+            <p id="fossil-area-error" class="field-error" role="alert">{{ message }}</p>
           }
           <label class="span-all">
             Fossil region *
@@ -397,103 +361,110 @@
       }
     </fieldset>
 
-    <fieldset class="form-section">
-      <legend class="form-section-legend">
-        <span>Profile</span>
+    <label>
+      Profile
+      <textarea
+        aria-label="Profile and Did you know"
+        [value]="profileText()"
+        (input)="updateProfileText($any($event.target).value)"
+        rows="5"
+      ></textarea>
+    </label>
+    @if (isAdmin()) {
+      <section class="ai-draft-panel" aria-label="AI text draft">
+        @if (draftError()) {
+          <p class="field-error" role="alert">{{ draftError() }}</p>
+        }
+        @if (drafting()) {
+          <p class="hint" role="status">Writing a draft...</p>
+        }
+        @if (!canRedraftText()) {
+          <p id="ai-draft-name-hint" class="hint">Enter an extinct animal name first.</p>
+        }
         <button
           type="button"
-          class="form-section-toggle"
-          [attr.aria-expanded]="sectionOpen('story')"
-          [attr.aria-label]="sectionOpen('story') ? 'Collapse Profile' : 'Expand Profile'"
-          (click)="toggleSection('story')"
+          class="btn btn-secondary btn-sm"
+          [disabled]="drafting() || !canRedraftText()"
+          [attr.aria-describedby]="!canRedraftText() ? 'ai-draft-name-hint' : null"
+          (click)="redraftText()"
         >
-          <span aria-hidden="true">⌄</span>
+          Redraft text
         </button>
-      </legend>
-      @if (sectionOpen('story')) {
-        <div class="form-section-content">
-          <label class="span-all">
-            Profile
-            <textarea formControlName="profile" rows="5"></textarea>
-          </label>
-          <label class="span-all">
-            Fun fact
-            <textarea formControlName="funFact" rows="3"></textarea>
-          </label>
-          <label class="span-all">
-            Source link
-            <input type="url" formControlName="sourceUrl" placeholder="https://" />
-          </label>
-          @if (error('sourceUrl'); as message) {
-            <p class="field-error" role="alert">{{ message }}</p>
-          }
-          @if (pendingDraft()) {
-            <section class="ai-draft-confirmation span-all" aria-label="Replace the profile text">
-              <p>
-                The Profile box already has text. Replace the Profile and Did you know text with the
-                AI draft?
-              </p>
-              <button type="button" class="btn btn-primary" (click)="acceptDraft()">
-                Yes, replace it
-              </button>
-              <button type="button" class="btn btn-secondary" (click)="keepDraftText()">
-                No, keep mine
-              </button>
-            </section>
-          }
-          @for (warning of plausibilityWarnings(); track warning.key) {
-            <p class="hint span-all">{{ warning.question }} {{ warning.detail }}</p>
-          }
+      </section>
+    }
+    @if (pendingDraft()) {
+      <section
+        class="duplicate-warning plausibility-panel ai-draft-confirmation"
+        role="alertdialog"
+        aria-label="Replace the profile text"
+      >
+        <p>
+          The Profile box already has text. Replace the Profile and Did you know text with the AI
+          draft?
+        </p>
+        <div class="submitted-actions plausibility-actions">
+          <button type="button" class="btn btn-primary" (click)="acceptDraft()">
+            Yes, replace it
+          </button>
+          <button type="button" class="btn btn-secondary" (click)="keepDraftText()">
+            No, keep mine
+          </button>
         </div>
-      }
-    </fieldset>
+      </section>
+    }
+    @for (warning of plausibilityWarnings(); track warning.key) {
+      <p class="hint">{{ warning.question }} {{ warning.detail }}</p>
+    }
+    <label>
+      Source link
+      <input type="url" formControlName="sourceUrl" placeholder="https://" />
+    </label>
+    @if (error('sourceUrl'); as message) {
+      <p class="field-error" role="alert">{{ message }}</p>
+    }
 
-    <fieldset class="form-section photos-facts">
+    <fieldset class="images form-section photos-facts" formArrayName="images">
       <legend class="form-section-legend">
-        <span>Photos</span>
+        <span>Pictures</span>
         <button
           type="button"
           class="form-section-toggle"
+          aria-controls="pictures-content"
           [attr.aria-expanded]="sectionOpen('photos')"
-          [attr.aria-label]="sectionOpen('photos') ? 'Collapse Photos' : 'Expand Photos'"
+          [attr.aria-label]="sectionOpen('photos') ? 'Collapse Pictures' : 'Expand Pictures'"
           (click)="toggleSection('photos')"
         >
           <span aria-hidden="true">⌄</span>
         </button>
       </legend>
       @if (sectionOpen('photos')) {
-        <div class="form-section-content" formArrayName="images">
-          <app-commons-photo-picker
-            [scientificName]="scientificNameValue()"
-            [animalId]="editingId()"
-            [existingPhotoCount]="filledPhotoCount()"
-            [existingKeys]="existingPhotoKeys()"
-            [isOpen]="photoPickerOpen()"
-            (candidatesChosen)="addChosenPhotos($event)"
-          />
-          @for (image of form.controls.images.controls; track $index) {
-            <fieldset
-              class="photo-card image-row"
-              [class.is-drop-target]="dropTarget() === $index"
-              [formGroupName]="$index"
-              draggable="true"
-              (dragstart)="startImageDrag($event, $index)"
-              (dragover)="imageDragOver($event, $index)"
-              (drop)="dropImage($event, $index)"
-              (dragend)="draggedIndex.set(null); dropTarget.set(null)"
+        <div id="pictures-content" class="form-section-content">
+          <p class="hint">
+            Paste a Wikimedia Commons or Wikipedia file link, or another image link.
+          </p>
+          <p class="hint">Use the photo picker below to search Wikimedia Commons.</p>
+          <p class="hint">
+            The first picture is the main photo. Drag a row or choose Make main photo to change the
+            order.
+          </p>
+          <p class="hint">Set the photo focus point with Focus X and Focus Y.</p>
+          @for (image of form.controls.images.controls; track image; let i = $index) {
+            @let url = image.get('url')?.value;
+            <div
+              class="image-row"
+              [class.is-drop-target]="dropTarget() === i"
+              [formGroupName]="i"
+              (dragover)="imageDragOver($event, i)"
+              (drop)="dropImage($event, i)"
             >
-              <legend>Photo {{ $index + 1 }}</legend>
-              <div class="image-row-toolbar">
-                @if ($index > 0) {
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-sm"
-                    (click)="makeMainPhoto($index)"
-                  >
-                    Make main photo
-                  </button>
+              <label>
+                @if (i === 0) {
+                  Main photo
+                } @else {
+                  Image
                 }
-              </div>
+                <input type="url" formControlName="url" placeholder="https://" />
+              </label>
               <label>
                 Kind
                 <select formControlName="kind">
@@ -501,10 +472,6 @@
                     <option [value]="kind.value">{{ kind.label }}</option>
                   }
                 </select>
-              </label>
-              <label>
-                Image link
-                <input type="url" formControlName="url" placeholder="https://" />
               </label>
               <label>
                 Caption
@@ -526,33 +493,105 @@
                 Licence link
                 <input type="url" formControlName="licenseUrl" />
               </label>
-              <label>
-                Focus X
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  formControlName="focusX"
-                  placeholder="0-100"
-                />
-              </label>
-              <label>
-                Focus Y
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  formControlName="focusY"
-                  placeholder="0-100"
-                />
-              </label>
-              <button type="button" class="btn btn-secondary btn-sm" (click)="removeImage($index)">
-                Remove photo
-              </button>
-            </fieldset>
+              <div class="preview-container">
+                <div class="preview-frame">
+                  @if (url) {
+                    <img class="preview" [src]="url" alt="Photo preview" draggable="false" />
+                  } @else {
+                    <p class="preview-hint">No picture yet. Add an image link to preview it.</p>
+                  }
+                </div>
+              </div>
+              <p class="focus-point-label">Focus point</p>
+              <div class="photo-focus-controls">
+                <label>
+                  Focus X
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    formControlName="focusX"
+                    placeholder="0-100"
+                  />
+                </label>
+                <label>
+                  Focus Y
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    formControlName="focusY"
+                    placeholder="0-100"
+                  />
+                </label>
+              </div>
+              <div class="image-row-toolbar">
+                @if (form.controls.images.length > 1) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm image-drag-handle"
+                    draggable="true"
+                    tabindex="-1"
+                    aria-label="Drag to reorder"
+                    (dragstart)="startImageDrag($event, i)"
+                    (dragend)="draggedIndex.set(null); dropTarget.set(null)"
+                  >
+                    ↕
+                  </button>
+                }
+                @if (i > 0) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="makeMainPhoto(i)"
+                  >
+                    Make main photo
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="removeImage(i)"
+                >
+                  Remove photo
+                </button>
+              </div>
+            </div>
           }
           @if (error('images'); as message) {
             <p class="field-error" role="alert">{{ message }}</p>
           }
-          <button type="button" class="btn btn-secondary" (click)="addImage()">Add photo</button>
+          <div class="image-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="form.controls.images.length >= 10"
+              (click)="addImage()"
+            >
+              Add picture
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary commons-photo-picker-toggle"
+              aria-controls="commons-photo-picker-panel"
+              [attr.aria-expanded]="photoPickerOpen()"
+              (click)="togglePhotoPicker()"
+            >
+              {{ photoPickerOpen() ? 'Close photo picker' : 'Find photos on Commons' }}
+            </button>
+            @if (photoPickerOpen()) {
+              <app-commons-photo-picker
+                id="commons-photo-picker-panel"
+                [scientificName]="scientificNameValue()"
+                [animalId]="editingId()"
+                [existingPhotoCount]="filledPhotoCount()"
+                [existingKeys]="existingPhotoKeys()"
+                [isOpen]="photoPickerOpen()"
+                (candidatesChosen)="addChosenPhotos($event)"
+              />
+            }
+          </div>
+          @if (form.controls.images.length >= 10) {
+            <p class="hint">10 photos is the maximum.</p>
+          }
         </div>
       }
     </fieldset>
@@ -587,11 +626,14 @@
       </section>
     }
 
-    <div class="submitted-actions">
+    <div class="actions sticky-save-bar" role="group" aria-label="Form actions">
       <button type="submit" class="btn btn-primary" [disabled]="saving() || loading()">
         {{ saving() ? 'Saving...' : editing() ? 'Save extinct animal' : 'Add extinct animal' }}
       </button>
       <a class="btn btn-secondary" routerLink="/">Cancel</a>
+      <p class="sticky-save-bar__photo-count" aria-live="polite">
+        Photos {{ filledPhotoCount() }}/10
+      </p>
     </div>
   </form>
   <app-confirm-dialog
