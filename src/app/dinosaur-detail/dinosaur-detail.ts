@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -23,6 +24,8 @@ import { photoSource } from '../shared/photo-source';
 import { splitProfile } from '../shared/profile';
 import { shouldShowScientificName } from '../shared/scientific-name';
 import { formatMeasurementRange, MeasurementKind } from '../shared/unit-conversion';
+import { ExtinctFavoritesService } from './extinct-favorites.service';
+import { SimilarExtinctAnimals } from './similar-extinct-animals';
 
 const MEASUREMENT_UNITS = {
   month: { one: 'month', other: 'months' },
@@ -31,7 +34,14 @@ const MEASUREMENT_UNITS = {
 
 @Component({
   selector: 'app-dinosaur-detail',
-  imports: [RouterLink, DatePipe, ImageCredit, PhotoPlaceholder, ConfirmDialog],
+  imports: [
+    RouterLink,
+    DatePipe,
+    ImageCredit,
+    PhotoPlaceholder,
+    ConfirmDialog,
+    SimilarExtinctAnimals,
+  ],
   templateUrl: './dinosaur-detail.html',
   styleUrls: ['./dinosaur-detail.css', './dinosaur-detail-text.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +51,8 @@ export class DinosaurDetail {
   protected readonly admin = inject(AdminKeyService);
   private readonly dinosaursApi = inject(DinosaurService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly favorites = inject(ExtinctFavoritesService);
   protected readonly fossilAreaName = fossilAreaName;
   protected readonly titleLabel = titleLabel;
   protected readonly dinosaur = signal<Dinosaur | null>(null);
@@ -54,6 +66,20 @@ export class DinosaurDetail {
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal('');
   protected readonly failedImageIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly favoriteLabel = computed(() => {
+    const name = this.displayTitle();
+    return this.isFavorite() ? `Remove ${name} from favorites` : `Add ${name} to favorites`;
+  });
+  protected readonly shareLabel = computed(() => `Share ${this.displayTitle()}`);
+  protected readonly printLabel = computed(() => `Print ${this.displayTitle()}`);
+  protected readonly shareStatus = signal<'copied' | 'error' | null>(null);
+  protected readonly shareMessage = computed(() => {
+    const status = this.shareStatus();
+    if (status === 'copied') return 'Link copied to clipboard';
+    if (status === 'error') return 'Could not share or copy the link';
+    return '';
+  });
+  private shareStatusTimer: ReturnType<typeof setTimeout> | null = null;
   private requestId = 0;
 
   protected readonly profileParts = computed(() => splitProfile(this.dinosaur()?.profile));
@@ -73,6 +99,9 @@ export class DinosaurDetail {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.shareStatusTimer !== null) clearTimeout(this.shareStatusTimer);
+    });
     effect(() => {
       const id = Number(this.id());
       this.load(id);
@@ -82,12 +111,23 @@ export class DinosaurDetail {
   protected isScientificTitle(): boolean {
     const dinosaur = this.dinosaur();
     if (!dinosaur?.scientificName?.trim()) return false;
-    return !shouldShowScientificName(dinosaur.commonName, dinosaur.scientificName);
+    return (
+      !dinosaur.commonName?.trim() ||
+      !shouldShowScientificName(dinosaur.commonName, dinosaur.scientificName)
+    );
+  }
+
+  protected displayTitle(): string {
+    const dinosaur = this.dinosaur();
+    return dinosaur?.commonName?.trim() || dinosaur?.scientificName?.trim() || '';
   }
 
   protected showScientificName(): boolean {
     const dinosaur = this.dinosaur();
-    return !!dinosaur && shouldShowScientificName(dinosaur.commonName, dinosaur.scientificName);
+    return (
+      !!dinosaur?.commonName?.trim() &&
+      shouldShowScientificName(dinosaur.commonName, dinosaur.scientificName)
+    );
   }
 
   protected livedLabel(): string {
@@ -184,6 +224,25 @@ export class DinosaurDetail {
     this.showImage(this.galleryIndex() + 1);
   }
 
+  protected onGalleryKeydown(event: KeyboardEvent): void {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      (event.target instanceof Element && event.target.matches('input, textarea, select'))
+    ) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.showPreviousImage();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.showNextImage();
+    }
+  }
+
   protected onHeroError(id: number): void {
     this.failedImageIds.update((ids) => new Set(ids).add(id));
   }
@@ -192,6 +251,50 @@ export class DinosaurDetail {
     const dinosaur = this.dinosaur();
     if (!dinosaur) return;
     this.dinosaur.set({ ...dinosaur, thumbnailUrl: null, thumbnail: null });
+  }
+
+  protected isFavorite(): boolean {
+    const dinosaur = this.dinosaur();
+    return !!dinosaur && this.favorites.isFavorite(dinosaur.id);
+  }
+
+  protected toggleFavorite(): void {
+    const dinosaur = this.dinosaur();
+    if (dinosaur) this.favorites.toggle(dinosaur.id, this.displayTitle());
+  }
+
+  protected async share(): Promise<void> {
+    const dinosaur = this.dinosaur();
+    if (!dinosaur) return;
+    const name = this.displayTitle();
+    const url = window.location.href;
+    const data: ShareData = {
+      title: name,
+      text: `Check out the ${name} on Unusual Animals`,
+      url,
+    };
+    if (
+      typeof navigator.share === 'function' &&
+      (!navigator.canShare || navigator.canShare(data))
+    ) {
+      try {
+        await navigator.share(data);
+        this.setShareStatus(null);
+        return;
+      } catch (error) {
+        if ((error as Error | undefined)?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.setShareStatus('copied');
+    } catch {
+      this.setShareStatus('error');
+    }
+  }
+
+  protected print(): void {
+    window.print();
   }
 
   protected canEdit(): boolean {
@@ -257,6 +360,7 @@ export class DinosaurDetail {
     this.images.set([]);
     this.galleryIndex.set(0);
     this.failedImageIds.set(new Set());
+    this.setShareStatus(null);
     this.dinosaursApi.getById(id).subscribe({
       next: (dinosaur) => {
         if (requestId !== this.requestId) return;
@@ -287,5 +391,15 @@ export class DinosaurDetail {
         this.imagesLoading.set(false);
       },
     });
+  }
+
+  private setShareStatus(status: 'copied' | 'error' | null): void {
+    if (this.shareStatusTimer !== null) clearTimeout(this.shareStatusTimer);
+    this.shareStatus.set(status);
+    if (status) {
+      this.shareStatusTimer = setTimeout(() => this.shareStatus.set(null), 3000);
+    } else {
+      this.shareStatusTimer = null;
+    }
   }
 }

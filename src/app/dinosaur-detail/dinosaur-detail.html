@@ -6,7 +6,7 @@
           @if (dinosaur.clade) {
             <p class="kicker">{{ dinosaur.clade }}</p>
           }
-          <h2 [class.is-scientific-title]="isScientificTitle()">{{ dinosaur.commonName }}</h2>
+          <h2 [class.is-scientific-title]="isScientificTitle()">{{ displayTitle() }}</h2>
           @if (admin.unlocked() && statusLabel(); as label) {
             <span
               class="animal-status status-badge"
@@ -202,6 +202,30 @@
           {{ showDetails() ? 'Hide details' : 'More details' }}
         </button>
         <div class="detail-actions">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm detail-action share-toggle"
+            [attr.aria-label]="shareLabel()"
+            [attr.title]="shareLabel()"
+            (click)="share()"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="1em"
+              height="1em"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
+              <path d="M12 3v12" />
+              <path d="M7 8l5-5 5 5" />
+            </svg>
+            Share
+          </button>
           @if (dinosaur.sourceUrl) {
             <a
               class="btn btn-secondary btn-sm detail-action source"
@@ -211,11 +235,62 @@
               >Source</a
             >
           }
+          <button
+            type="button"
+            class="pill detail-action favorite-action favorite-toggle"
+            [class.is-favorite]="isFavorite()"
+            [attr.aria-pressed]="isFavorite()"
+            [attr.aria-label]="favoriteLabel()"
+            (click)="toggleFavorite()"
+          >
+            <span class="favorite-icon" aria-hidden="true">{{ isFavorite() ? '★' : '☆' }}</span>
+            {{ isFavorite() ? 'Saved' : 'Favorite' }}
+          </button>
+          <button
+            type="button"
+            class="icon-button print-action print-toggle"
+            [attr.aria-label]="printLabel()"
+            [title]="printLabel()"
+            (click)="print()"
+          >
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              width="1.2em"
+              height="1.2em"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M7 9V3h10v6" />
+              <path
+                d="M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"
+              />
+              <path d="M7 14h10v7H7z" />
+            </svg>
+          </button>
         </div>
+        <p
+          class="share-status"
+          [class.is-error]="shareStatus() === 'error'"
+          role="status"
+          aria-live="polite"
+        >
+          {{ shareMessage() }}
+        </p>
       </div>
 
       @if (!noPhoto()) {
-        <figure class="hero">
+        <figure
+          class="hero"
+          role="region"
+          aria-label="Dinosaur photos"
+          tabindex="0"
+          (keydown)="onGalleryKeydown($event)"
+        >
           @if (heroImage(); as hero) {
             <div class="hero-frame">
               @let source = photoSourceFor(hero);
@@ -279,6 +354,31 @@
                 </div>
               }
             </div>
+            @if (galleryImages().length > 1) {
+              <div class="thumbnail-strip" role="group" aria-label="Choose a photo">
+                @for (image of galleryImages(); track image.id; let i = $index) {
+                  @let thumbnail = photoSourceFor(image);
+                  <button
+                    type="button"
+                    class="gallery-thumbnail"
+                    [class.is-active]="galleryIndex() === i"
+                    [attr.aria-current]="galleryIndex() === i ? 'true' : null"
+                    [attr.aria-label]="'Show photo ' + (i + 1)"
+                    [title]="image.caption || 'Photo ' + (i + 1)"
+                    (click)="showImage(i)"
+                  >
+                    <img
+                      [src]="thumbnail?.src"
+                      [attr.srcset]="thumbnail?.srcset"
+                      [alt]="image.caption || ''"
+                      [style.object-position]="objectPosition(image)"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                }
+              </div>
+            }
             @if (hero.caption?.trim()) {
               <figcaption class="hero-caption">{{ hero.caption }}</figcaption>
             }
@@ -299,7 +399,7 @@
                 [src]="source?.src"
                 [attr.srcset]="source?.srcset"
                 sizes="(max-width: 900px) 100vw, 600px"
-                [alt]="dinosaur.commonName"
+                [alt]="displayTitle()"
                 [style.object-position]="thumbnailPosition()"
                 decoding="async"
                 (error)="onThumbnailError()"
@@ -354,6 +454,8 @@
         <p>{{ profileText() }}</p>
       </section>
     }
+
+    <app-similar-extinct-animals [dinosaur]="dinosaur" />
 
     <div class="actions detail-end-actions">
       <button type="button" class="back btn btn-secondary" (click)="onClose()">Back to list</button>
