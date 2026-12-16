@@ -18,10 +18,12 @@
       <a class="nav-link" href="/#kinds">Kinds</a>
       <a class="nav-link" href="/#habitats">Habitats</a>
       <a class="nav-link" href="/quiz">Quiz</a>
-      <a class="nav-link is-active" routerLink="/" aria-current="page">Extinct animals</a>
+      @if (sectionAllowed()) {
+        <a class="nav-link is-active" routerLink="/" aria-current="page">Extinct animals</a>
+      }
       <a class="nav-link" href="/">Random animal</a>
       <a class="nav-link" href="/animals?favorites=1">Favorites</a>
-      @if (admin.unlocked()) {
+      @if (sectionAllowed() && admin.unlocked()) {
         <a
           ariaCurrentWhenActive="page"
           class="nav-link"
@@ -43,12 +45,14 @@
       <a (click)="closeMobileMenu()" class="nav-link" href="/#kinds">Kinds</a>
       <a (click)="closeMobileMenu()" class="nav-link" href="/#habitats">Habitats</a>
       <a (click)="closeMobileMenu()" class="nav-link" href="/quiz">Quiz</a>
-      <a (click)="closeMobileMenu()" class="nav-link is-active" routerLink="/" aria-current="page"
-        >Extinct animals</a
-      >
+      @if (sectionAllowed()) {
+        <a (click)="closeMobileMenu()" class="nav-link is-active" routerLink="/" aria-current="page"
+          >Extinct animals</a
+        >
+      }
       <a (click)="closeMobileMenu()" class="nav-link" href="/">Random animal</a>
       <a (click)="closeMobileMenu()" class="nav-link" href="/animals?favorites=1">Favorites</a>
-      @if (admin.unlocked()) {
+      @if (sectionAllowed() && admin.unlocked()) {
         <a (click)="closeMobileMenu()" class="nav-link" routerLink="/new">Add extinct animal</a>
       }
       @if (admin.role() !== 'tester') {
@@ -60,7 +64,17 @@
   }
 </header>
 <main class="container site-main">
-  <router-outlet />
+  @if (extinctAccess.ready() && !extinctAccess.allowed() && admin.role() === 'tester') {
+    <section class="locked-notice" role="status">
+      <h2>Extinct animals unavailable</h2>
+      <p>The extinct animals section is only available to the admin right now.</p>
+      <a class="btn btn-secondary" href="/">Go to the main site</a>
+    </section>
+  } @else if (sectionAllowed() || isAdminUnlockPage()) {
+    <router-outlet />
+  } @else {
+    <p class="access-check" role="status">Checking access to extinct animals…</p>
+  }
 </main>
 <footer class="site-footer">
   <div class="container footer-inner">
