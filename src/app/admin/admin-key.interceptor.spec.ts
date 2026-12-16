@@ -57,4 +57,42 @@ describe('adminKeyInterceptor extinct lock handling', () => {
     expect(denyAccess).toHaveBeenCalledOnce();
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
+
+  it('keeps sending a visitor with no key to the unlock page after an extinct 401', () => {
+    role.set('none');
+    key.set(null);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    let failed = false;
+    TestBed.inject(HttpClient)
+      .get('/api/extinct')
+      .subscribe({
+        error: () => (failed = true),
+      });
+    http
+      .expectOne('/api/extinct')
+      .flush({ title: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(failed).toBe(true);
+    expect(clear).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/admin'], { queryParams: {} });
+  });
+
+  it('does not redirect or clear the key for an extinct-access cookie failure', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    let failed = false;
+    TestBed.inject(HttpClient)
+      .post('/api/extinct-access', null)
+      .subscribe({
+        error: () => (failed = true),
+      });
+    http
+      .expectOne('/api/extinct-access')
+      .flush({ title: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(failed).toBe(true);
+    expect(clear).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

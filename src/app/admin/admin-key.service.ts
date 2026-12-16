@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { catchError, map, Observable, of, ReplaySubject, take, throwError } from 'rxjs';
+import { catchError, EMPTY, map, Observable, of, ReplaySubject, take, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export const ADMIN_KEY_HEADER = 'X-Admin-Key';
@@ -14,6 +14,7 @@ export class AdminKeyService {
   readonly role = signal<AdminRoleState>('none');
   readonly unlocked = computed(() => this.role() !== 'none');
   readonly checkUrl = `${environment.apiUrl}/admin/check`;
+  private readonly extinctAccessUrl = `${environment.apiUrl}/extinct-access`;
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly stored = signal<string | null>(readStoredKey());
@@ -31,12 +32,14 @@ export class AdminKeyService {
   }
 
   set(key: string, role: AdminRole): void {
+    const becameAdmin = role === 'admin' && this.role() !== 'admin';
     this.stored.set(key);
     this.role.set(role);
     try {
       sessionStorage.setItem(ADMIN_KEY_STORAGE, key);
     } catch {}
     this.resolveInitialCheck();
+    if (becameAdmin) this.refreshExtinctAccessCookie();
   }
 
   clear(): void {
@@ -46,6 +49,7 @@ export class AdminKeyService {
       sessionStorage.removeItem(ADMIN_KEY_STORAGE);
     } catch {}
     this.resolveInitialCheck();
+    this.clearExtinctAccessCookie();
   }
 
   lock(): void {
@@ -81,8 +85,13 @@ export class AdminKeyService {
     this.verify(key).subscribe({
       next: (role) => {
         if (this.stored() === key) {
-          if (role) this.role.set(role);
-          else this.clear();
+          if (role) {
+            const becameAdmin = role === 'admin' && this.role() !== 'admin';
+            this.role.set(role);
+            if (becameAdmin) this.refreshExtinctAccessCookie();
+          } else {
+            this.clear();
+          }
         }
         this.resolveInitialCheck();
       },
@@ -98,6 +107,20 @@ export class AdminKeyService {
     this.initialCheckResolved = true;
     this.initialCheck.next();
     this.initialCheck.complete();
+  }
+
+  private refreshExtinctAccessCookie(): void {
+    this.http
+      .post<void>(this.extinctAccessUrl, null)
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
+  }
+
+  private clearExtinctAccessCookie(): void {
+    this.http
+      .delete<void>(this.extinctAccessUrl)
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
   }
 }
 
