@@ -14,6 +14,9 @@ export const adminKeyInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const key = admin.key();
   const isCheck = req.url === admin.checkUrl;
+  const isExtinctAccessMutation =
+    req.url === `${environment.apiUrl}/extinct-access` &&
+    (req.method === 'POST' || req.method === 'DELETE');
   const isExtinctRequest =
     req.url === `${environment.apiUrl}/extinct` ||
     req.url.startsWith(`${environment.apiUrl}/extinct/`);
@@ -25,7 +28,12 @@ export const adminKeyInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(request).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401 && !isCheck) {
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 401 &&
+        !isCheck &&
+        !isExtinctAccessMutation
+      ) {
         admin.clear();
         const returnUrl = router.url;
         router.navigate(['/admin'], {

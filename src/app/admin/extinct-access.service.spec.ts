@@ -50,7 +50,10 @@ describe('ExtinctAccessService', () => {
 
     admin.set('mock-admin-key', 'admin');
     fixture.detectChanges();
-    const adminRequest = http.expectOne('/api/extinct-access');
+    const refreshRequest = http.expectOne({ method: 'POST', url: '/api/extinct-access' });
+    expect(refreshRequest.request.headers.get(ADMIN_KEY_HEADER)).toBe('mock-admin-key');
+    refreshRequest.flush(null, { status: 204, statusText: 'No Content' });
+    const adminRequest = http.expectOne({ method: 'GET', url: '/api/extinct-access' });
     expect(adminRequest.request.headers.get(ADMIN_KEY_HEADER)).toBe('mock-admin-key');
     adminRequest.flush({ adminOnly: true, allowed: true });
     expect(service.allowed()).toBe(true);
@@ -79,7 +82,10 @@ describe('ExtinctAccessService', () => {
     admin.set('mock-admin-key', 'admin');
     fixture.detectChanges();
     http
-      .expectOne('/api/extinct-access')
+      .expectOne({ method: 'POST', url: '/api/extinct-access' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    http
+      .expectOne({ method: 'GET', url: '/api/extinct-access' })
       .flush({ title: 'Unavailable' }, { status: 503, statusText: 'Unavailable' });
     expect(service.allowed()).toBe(true);
   });
