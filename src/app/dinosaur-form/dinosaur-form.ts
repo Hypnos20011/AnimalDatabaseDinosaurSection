@@ -82,7 +82,6 @@ export class DinosaurForm {
   protected readonly shouldShowScientificName = shouldShowScientificName;
   protected readonly lengthUnits: MeasurementUnit[] = ['mm', 'cm', 'm'];
   protected readonly weightUnits: MeasurementUnit[] = ['g', 'kg'];
-  private readonly removedMeasurements = new Map<UnknownFact, MeasurementSnapshot>();
 
   protected measurementControl(name: string): FormControl {
     return this.form.get(name) as FormControl;
@@ -301,36 +300,18 @@ export class DinosaurForm {
   protected removeMeasurement(fact: UnknownFact): void {
     if (!this.measurementRows().includes(fact)) return;
     const [min, max] = measureFields(fact);
-    const unit = measureUnitField(fact);
-    this.removedMeasurements.set(fact, {
-      min: String(this.form.get(min)?.value ?? ''),
-      max: String(this.form.get(max)?.value ?? ''),
-      unit: unit ? String(this.form.get(unit)?.value ?? '') : null,
-      wasUnknown: this.unknownSelected(fact),
-    });
-    if (!this.unknownSelected(fact)) this.setUnknownFact(fact, true);
+    this.setUnknownFact(fact, false);
+    this.form.get(min)?.setValue('');
+    this.form.get(max)?.setValue('');
     this.measurementRows.update((rows) => rows.filter((item) => item !== fact));
   }
 
   protected addMeasurement(fact: UnknownFact): void {
     if (this.measurementRows().includes(fact)) return;
-    const snapshot = this.removedMeasurements.get(fact);
     const [min, max] = measureFields(fact);
-    const unit = measureUnitField(fact);
-    if (snapshot?.wasUnknown) {
-      this.form.get(min)?.setValue(snapshot.min);
-      this.form.get(max)?.setValue(snapshot.max);
-      if (unit && snapshot.unit !== null) this.form.get(unit)?.setValue(snapshot.unit);
-      this.setUnknownFact(fact, true);
-    } else {
-      this.setUnknownFact(fact, false);
-      this.form.get(min)?.setValue(snapshot?.min ?? '');
-      this.form.get(max)?.setValue(snapshot?.max ?? '');
-      if (unit && snapshot?.unit !== null && snapshot?.unit !== undefined) {
-        this.form.get(unit)?.setValue(snapshot.unit);
-      }
-    }
-    this.removedMeasurements.delete(fact);
+    this.setUnknownFact(fact, false);
+    this.form.get(min)?.setValue('');
+    this.form.get(max)?.setValue('');
     this.measurementRows.update((rows) =>
       MEASUREMENT_ORDER.filter((item) => rows.includes(item) || item === fact),
     );
@@ -658,7 +639,6 @@ export class DinosaurForm {
     this.factSources.set([]);
     this.status.set('');
     this.measurementRows.set([...MEASUREMENT_ORDER]);
-    this.removedMeasurements.clear();
     this.addFactMenuOpen.set(false);
     this.draftError.set('');
     this.photoPickerOpen.set(false);
@@ -748,10 +728,11 @@ export class DinosaurForm {
     ) {
       filled++;
     }
-    if (draft.livedMyaMin != null && this.setTextIfEmpty('livedMin', String(draft.livedMyaMin)))
-      filled++;
-    if (draft.livedMyaMax != null && this.setTextIfEmpty('livedMax', String(draft.livedMyaMax)))
-      filled++;
+    filled += this.setMeasurementFromSource('lived', draft.livedMyaMin, draft.livedMyaMax);
+    filled += this.setMeasurementFromSource('length', draft.lengthMmMin, draft.lengthMmMax);
+    filled += this.setMeasurementFromSource('height', draft.heightMmMin, draft.heightMmMax);
+    filled += this.setMeasurementFromSource('weight', draft.weightGramsMin, draft.weightGramsMax);
+    filled += this.setMeasurementFromSource('wingspan', draft.wingspanMmMin, draft.wingspanMmMax);
     if (draft.fossilAreas?.length && this.fossilAreas().length === 0) {
       this.fossilAreas.set(draft.fossilAreas);
       filled++;
@@ -772,6 +753,47 @@ export class DinosaurForm {
     control.setValue(value);
     control.markAsDirty();
     return true;
+  }
+
+  private setMeasurementFromSource(
+    fact: UnknownFact,
+    minValue: number | null | undefined,
+    maxValue: number | null | undefined,
+    replace = false,
+  ): number {
+    const fields = measureFields(fact);
+    const values = [minValue, maxValue];
+    let filled = 0;
+    for (let index = 0; index < fields.length; index++) {
+      const value = values[index];
+      const control = this.form.get(fields[index]);
+      if (value == null || !control) continue;
+      const unitField = measureUnitField(fact);
+      const displayValue =
+        fact === 'lived'
+          ? value
+          : fromCanonical(
+              value,
+              fact === 'weight' ? 'weight' : 'length',
+              this.form.get(unitField!)?.value as MeasurementUnit,
+            );
+      if (displayValue === null) continue;
+      const text = String(fact === 'lived' ? displayValue : roundDisplay(displayValue));
+      if (replace) {
+        control.setValue(text);
+        control.markAsDirty();
+        filled++;
+      } else if (this.setTextIfEmpty(fields[index], text)) {
+        filled++;
+      }
+    }
+    if (filled > 0 && !this.measurementRows().includes(fact)) {
+      this.setUnknownFact(fact, false);
+      this.measurementRows.update((rows) =>
+        MEASUREMENT_ORDER.filter((item) => rows.includes(item) || item === fact),
+      );
+    }
+    return filled;
   }
 
   private loadSuggestions(): void {
@@ -819,12 +841,7 @@ export class DinosaurForm {
     write('clade', suggestion.clade);
     write('family', suggestion.family);
     write('fossilRegion', suggestion.fossilRegion);
-    if (suggestion.livedMyaMin != null && (replace || !this.form.controls.livedMin.value.trim())) {
-      this.form.controls.livedMin.setValue(String(suggestion.livedMyaMin));
-    }
-    if (suggestion.livedMyaMax != null && (replace || !this.form.controls.livedMax.value.trim())) {
-      this.form.controls.livedMax.setValue(String(suggestion.livedMyaMax));
-    }
+    this.setMeasurementFromSource('lived', suggestion.livedMyaMin, suggestion.livedMyaMax, replace);
     if (suggestion.fossilAreas.length && (replace || this.fossilAreas().length === 0)) {
       this.fossilAreas.set(suggestion.fossilAreas);
     }
@@ -908,7 +925,6 @@ export class DinosaurForm {
     );
     this.unknownFacts.set(unknown);
     this.measurementRows.set([...MEASUREMENT_ORDER]);
-    this.removedMeasurements.clear();
     for (const fact of UNKNOWN_FACTS) {
       const [min, max] = measureFields(fact);
       if (unknown.includes(fact)) {
@@ -988,13 +1004,6 @@ function roundDisplay(value: number): number {
 type FormSection = 'general' | 'fossils' | 'photos';
 
 const MEASUREMENT_ORDER: readonly UnknownFact[] = ['length', 'height', 'weight', 'wingspan', 'lived'];
-
-interface MeasurementSnapshot {
-  min: string;
-  max: string;
-  unit: string | null;
-  wasUnknown: boolean;
-}
 
 function measureUnitField(fact: UnknownFact): string | null {
   if (fact === 'lived') return null;

@@ -1,13 +1,15 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AdminKeyService } from '../admin/admin-key.service';
+import type { Dinosaur } from '../dinosaur-model/dinosaur.model';
 import { CommonsPhotosService } from '../shared/commons-photos.service';
 import { DinosaurService } from '../shared/dinosaur.service';
 import { DinosaurForm } from './dinosaur-form';
 import { ExtinctAnimalFormService } from './dinosaur-form.service';
+import type { DinosaurImportDraft } from './dinosaur-form.service';
 
 const emptyPage = {
   category: null,
@@ -21,18 +23,26 @@ const emptyPage = {
   hidden: { licence: 0, notPhoto: 0 },
 };
 
-function setup(role: 'admin' | 'tester', create = vi.fn(() => of({ id: 4, status: 'approved' }))) {
+function setup(
+  role: 'admin' | 'tester',
+  create = vi.fn(() => of({ id: 4, status: 'approved' })),
+  importDraft?: DinosaurImportDraft,
+  existingDinosaur?: Dinosaur,
+) {
   HTMLDialogElement.prototype.showModal = vi.fn();
   HTMLDialogElement.prototype.close = vi.fn();
+  const update = vi.fn(() => of({ id: existingDinosaur?.id ?? 4, status: 'approved' }));
   const formApi = {
     importFromWikipedia: vi.fn(() =>
-      of({
-        commonName: 'Dodo',
-        scientificName: 'Raphus cucullatus',
-        group: 'bird',
-        period: 'Quaternary',
-        diet: 'herbivore',
-      }),
+      of(
+        importDraft ?? {
+          commonName: 'Dodo',
+          scientificName: 'Raphus cucullatus',
+          group: 'bird',
+          period: 'Quaternary',
+          diet: 'herbivore',
+        },
+      ),
     ),
     draftTexts: vi.fn(() =>
       of({ profile: 'A flightless bird.', funFact: 'It lived on Mauritius.' }),
@@ -75,9 +85,9 @@ function setup(role: 'admin' | 'tester', create = vi.fn(() => of({ id: 4, status
         useValue: {
           getAll: () => of([]),
           create,
-          update: vi.fn(),
-          getById: vi.fn(),
-          getImages: vi.fn(),
+          update,
+          getById: vi.fn(() => of(existingDinosaur ?? (null as unknown as Dinosaur))),
+          getImages: vi.fn(() => of([])),
         },
       },
       { provide: ExtinctAnimalFormService, useValue: formApi },
@@ -86,7 +96,7 @@ function setup(role: 'admin' | 'tester', create = vi.fn(() => of({ id: 4, status
     ],
   });
   const fixture = TestBed.createComponent(DinosaurForm);
-  return { fixture, formApi, create };
+  return { fixture, formApi, create, update };
 }
 
 type FormHarness = {
@@ -190,21 +200,165 @@ describe('DinosaurForm features', () => {
 
     const form = harness(fixture);
     form.form.controls.lengthMin.setValue('12');
+    form.form.controls.lengthUnit.setValue('cm');
     (section!.querySelector('button[aria-label="Remove Length"]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(form.unknownSelected('length')).toBe(true);
+    expect(form.unknownSelected('length')).toBe(false);
+    expect(form.form.controls.lengthMin.value).toBe('');
+    expect(form.form.controls.lengthMax.value).toBe('');
+    expect(form.form.controls.lengthUnit.value).toBe('cm');
     expect(section!.querySelector('[data-measurement="length"]')).toBeNull();
+
+    form.toggleUnknown('height');
+    expect(form.unknownSelected('height')).toBe(true);
+    expect(form.form.controls.heightMin.disabled).toBe(true);
+    (section!.querySelector('button[aria-label="Remove Height"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(form.unknownSelected('height')).toBe(false);
+    expect(form.form.controls.heightMin.disabled).toBe(false);
+    expect(form.form.controls.heightMin.value).toBe('');
 
     (section!.querySelector('.add-fact-button') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const addLength = [...section!.querySelectorAll('.add-fact-menu button')].find((button) =>
-      button.textContent?.trim() === 'Length',
+    const addHeight = [...section!.querySelectorAll('.add-fact-menu button')].find(
+      (button) => button.textContent?.trim() === 'Height',
+    ) as HTMLButtonElement;
+    addHeight.click();
+    fixture.detectChanges();
+    expect(form.unknownSelected('height')).toBe(false);
+    expect(form.form.controls.heightMin.value).toBe('');
+
+    (section!.querySelector('.add-fact-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const addLength = [...section!.querySelectorAll('.add-fact-menu button')].find(
+      (button) => button.textContent?.trim() === 'Length',
     ) as HTMLButtonElement;
     addLength.click();
     fixture.detectChanges();
     expect(form.unknownSelected('length')).toBe(false);
-    expect(form.form.controls.lengthMin.value).toBe('12');
-    expect(section!.querySelector('[data-measurement="length"]')).toBeTruthy();
+    expect(form.form.controls.lengthMin.value).toBe('');
+    expect(form.form.controls.lengthUnit.value).toBe('cm');
+    expect(
+      [...section!.querySelectorAll('.fact-row')].map((row) =>
+        row.getAttribute('data-measurement'),
+      ),
+    ).toEqual(['length', 'height', 'weight', 'wingspan', 'lived']);
+  });
+
+  it('restores a removed measurement when Wikipedia fills it', async () => {
+    const { fixture } = setup('tester', undefined, { lengthMmMin: 9000, lengthMmMax: 12000 });
+    await fixture.whenStable();
+    const section = fixture.nativeElement.querySelector(
+      'fieldset.general-facts section.animal-facts',
+    ) as HTMLElement;
+    const form = harness(fixture);
+    (section.querySelector('button[aria-label="Remove Length"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    form.wikiQuery.set('Stegosaurus');
+    form.fillIn();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(section.querySelector('[data-measurement="length"]')).toBeTruthy();
+    expect(form.form.controls.lengthMin.value).toBe('9');
+    expect(form.form.controls.lengthMax.value).toBe('12');
+    expect(form.unknownSelected('length')).toBe(false);
+  });
+
+  it('restores a removed lived measurement when a PBDB suggestion fills it', async () => {
+    const { fixture } = setup('admin');
+    await fixture.whenStable();
+    const section = fixture.nativeElement.querySelector(
+      'fieldset.general-facts section.animal-facts',
+    ) as HTMLElement;
+    const form = harness(fixture);
+    (
+      section.querySelector(
+        'button[aria-label="Remove Lived (million years ago)"]',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    form.form.controls.scientificName.setValue('Stegosaurus stenops');
+    form.onScientificNameBlur();
+    await fixture.whenStable();
+
+    const useSuggestion = [...fixture.nativeElement.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Use suggestion'),
+    ) as HTMLButtonElement;
+    useSuggestion.click();
+    fixture.detectChanges();
+
+    expect(section.querySelector('[data-measurement="lived"]')).toBeTruthy();
+    expect(form.form.controls.livedMin.value).toBe('0.01');
+    expect(form.form.controls.livedMax.value).toBe('0');
+  });
+
+  it('saves a removed existing measurement as empty and not Unknown', async () => {
+    const existing = {
+      id: 42,
+      commonName: 'Stegosaurus',
+      scientificName: 'Stegosaurus stenops',
+      nameMeaning: null,
+      clade: 'Dinosauria',
+      family: 'Stegosauridae',
+      group: 'dinosaur',
+      period: 'Jurassic',
+      periodStage: null,
+      livedMyaMin: null,
+      livedMyaMax: null,
+      diet: 'herbivore',
+      locomotion: 'quadrupedal',
+      lengthMmMin: 9000,
+      lengthMmMax: 11000,
+      heightMmMin: null,
+      heightMmMax: null,
+      weightGramsMin: null,
+      weightGramsMax: null,
+      wingspanMmMin: null,
+      wingspanMmMax: null,
+      fossilAreas: ['north america'],
+      fossilRegion: 'Morrison Formation',
+      discoveredYear: null,
+      namedBy: null,
+      extinctionYear: null,
+      unknownFacts: [],
+      profile: null,
+      sourceUrl: null,
+      factSources: [],
+      thumbnailUrl: null,
+      thumbnail: null,
+      thumbnailFocusX: null,
+      thumbnailFocusY: null,
+      status: 'approved',
+      submittedBy: 'admin',
+      reviewedAt: null,
+      reviewNote: null,
+      createdAt: '',
+      updatedAt: '',
+    } as Dinosaur;
+    const { fixture, update } = setup('admin', undefined, undefined, existing);
+    fixture.componentRef.setInput('id', '42');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const section = fixture.nativeElement.querySelector(
+      'fieldset.general-facts section.animal-facts',
+    ) as HTMLElement;
+    (section.querySelector('button[aria-label="Remove Length"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    harness(fixture).submit();
+    await fixture.whenStable();
+
+    expect(update).toHaveBeenCalledWith(
+      42,
+      expect.objectContaining({
+        lengthMmMin: null,
+        lengthMmMax: null,
+        unknownFacts: expect.not.arrayContaining(['length']),
+      }),
+    );
   });
 
   it('keeps Worldwide exclusive when fossil area checkboxes change', async () => {
