@@ -4,6 +4,30 @@
   min-height: 100vh;
 }
 
+.locked-notice {
+  max-width: 42rem;
+  margin: 3rem auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.locked-notice h2 {
+  margin-top: 0;
+}
+
+.locked-notice p {
+  color: var(--color-muted);
+}
+
+.access-check {
+  margin: 3rem auto;
+  color: var(--color-muted);
+  text-align: center;
+}
+
 :host .footer-licences[open] .footer-licences-chevron {
   transform: rotate(180deg);
 }
