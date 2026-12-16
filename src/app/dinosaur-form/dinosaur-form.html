@@ -29,12 +29,6 @@
         (keydown.enter)="fillIn()"
       />
     </label>
-    @if (isAdmin()) {
-      <p class="hint">
-        Fill in also writes an AI draft of the Profile and Did you know text. Each click costs a few
-        cents. It only fills empty text.
-      </p>
-    }
     <button
       type="button"
       class="btn btn-primary import-submit"
@@ -43,6 +37,12 @@
     >
       {{ importing() || drafting() ? 'Loading...' : 'Fill in' }}
     </button>
+    @if (isAdmin()) {
+      <p class="hint">
+        Fill in also writes an AI draft of the Profile and Did you know text. Each click costs a few
+        cents. It only fills empty text.
+      </p>
+    }
     @if (importMessage()) {
       <p class="hint">{{ importMessage() }}</p>
     }
