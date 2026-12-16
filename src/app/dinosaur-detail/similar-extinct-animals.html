@@ -1,0 +1,46 @@
+@if (dinosaurs().length) {
+  <section class="similar-animals" aria-labelledby="similar-extinct-animals-title">
+    <header class="section-head similar-head">
+      <h3 id="similar-extinct-animals-title">Similar extinct animals</h3>
+      @if (hasOverflow()) {
+        <div class="similar-controls">
+          <button
+            type="button"
+            class="icon-button similar-scroll"
+            aria-label="Previous extinct animals"
+            [disabled]="!canScrollPrevious()"
+            (click)="scroll(-1)"
+          >
+            <span aria-hidden="true">←</span>
+          </button>
+          <button
+            type="button"
+            class="icon-button similar-scroll"
+            aria-label="Next extinct animals"
+            [disabled]="!canScrollNext()"
+            (click)="scroll(1)"
+          >
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      }
+    </header>
+    <div
+      #row
+      class="card-row card-row--carousel"
+      appHorizontalWheel
+      role="region"
+      aria-labelledby="similar-extinct-animals-title"
+      tabindex="0"
+      (keydown)="onRowKeydown($event)"
+      (scroll)="updateScrollState()"
+    >
+      @for (candidate of dinosaurs(); track candidate.id) {
+        <app-dinosaur-card
+          [dinosaur]="candidate"
+          [line]="profileCardLine(candidate.profile, 150)"
+        />
+      }
+    </div>
+  </section>
+}

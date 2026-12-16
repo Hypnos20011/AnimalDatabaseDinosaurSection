@@ -1,0 +1,57 @@
+:host {
+  display: block;
+  margin: 2rem 0;
+}
+
+.similar-animals h3 {
+  margin: 0;
+}
+
+.similar-head {
+  align-items: center;
+  margin-block-end: 0.75rem;
+}
+
+.similar-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.similar-controls .similar-scroll {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 1.5rem;
+}
+
+.similar-controls .similar-scroll:disabled {
+  opacity: 0.4;
+}
+
+.similar-animals .card-row {
+  padding-block: 0.25rem 0.5rem;
+}
+
+.similar-animals .card-row--carousel {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  overflow-x: auto;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .similar-controls {
+    display: none;
+  }
+}
+
+@media print {
+  .similar-animals {
+    display: none;
+  }
+}
