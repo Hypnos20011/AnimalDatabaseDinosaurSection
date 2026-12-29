@@ -165,6 +165,8 @@ export class DinosaurForm {
   protected readonly profileText = signal('');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly loadFailed = signal(false);
+  private readonly loadedImageUrls = new Set<string>();
   protected readonly submitted = signal(false);
   protected readonly errors = signal<DinosaurFormErrors>({});
   protected readonly saveError = signal('');
@@ -555,12 +557,18 @@ export class DinosaurForm {
   }
 
   protected submit(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.loading() || this.loadFailed()) return;
     this.submitted.set(true);
     this.saveError.set('');
     const value = this.form.getRawValue() as DinosaurFormValue;
     const role = this.role();
-    const errors = validateDinosaurForm(value, this.fossilAreas(), this.unknownFacts(), role);
+    const errors = validateDinosaurForm(
+      value,
+      this.fossilAreas(),
+      this.unknownFacts(),
+      role,
+      this.loadedImageUrls,
+    );
     this.errors.set(errors);
     if (Object.keys(errors).length > 0) return;
     const request = buildDinosaurRequest(
@@ -860,6 +868,9 @@ export class DinosaurForm {
   private loadDinosaur(id: number): void {
     const requestId = ++this.requestId;
     this.loading.set(true);
+    this.loadFailed.set(false);
+    this.saveError.set('');
+    this.loadedImageUrls.clear();
     this.dinosaursApi.getById(id).subscribe({
       next: (dinosaur) => {
         if (requestId !== this.requestId) return;
@@ -873,6 +884,7 @@ export class DinosaurForm {
           error: () => {
             if (requestId !== this.requestId) return;
             this.loading.set(false);
+            this.loadFailed.set(true);
             this.saveError.set("Couldn't load the photos. Reload the page before saving.");
           },
         });
@@ -880,6 +892,7 @@ export class DinosaurForm {
       error: () => {
         if (requestId !== this.requestId) return;
         this.loading.set(false);
+        this.loadFailed.set(true);
         this.saveError.set('Extinct animal not found.');
       },
     });
@@ -945,6 +958,8 @@ export class DinosaurForm {
   }
 
   private replaceImages(images: DinosaurImage[]): void {
+    this.loadedImageUrls.clear();
+    for (const image of images) this.loadedImageUrls.add(image.url.trim());
     this.form.controls.images.clear();
     const rows = images.length ? images : [];
     if (rows.length === 0) {

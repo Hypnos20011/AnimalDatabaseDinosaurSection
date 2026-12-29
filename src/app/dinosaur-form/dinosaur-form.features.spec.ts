@@ -2,9 +2,9 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideZonelessChangeDetection, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { AdminKeyService } from '../admin/admin-key.service';
-import type { Dinosaur } from '../dinosaur-model/dinosaur.model';
+import type { Dinosaur, DinosaurImage } from '../dinosaur-model/dinosaur.model';
 import { CommonsPhotosService } from '../shared/commons-photos.service';
 import { DinosaurService } from '../shared/dinosaur.service';
 import { DinosaurForm } from './dinosaur-form';
@@ -97,6 +97,76 @@ function setup(
   });
   const fixture = TestBed.createComponent(DinosaurForm);
   return { fixture, formApi, create, update };
+}
+
+const storedAnimal = {
+  id: 42,
+  commonName: 'Stegosaurus',
+  scientificName: 'Stegosaurus stenops',
+  nameMeaning: null,
+  clade: 'Dinosauria',
+  family: 'Stegosauridae',
+  group: 'dinosaur',
+  period: 'Jurassic',
+  periodStage: null,
+  livedMyaMin: null,
+  livedMyaMax: null,
+  diet: 'herbivore',
+  locomotion: 'quadrupedal',
+  lengthMmMin: 9000,
+  lengthMmMax: 11000,
+  heightMmMin: null,
+  heightMmMax: null,
+  weightGramsMin: null,
+  weightGramsMax: null,
+  wingspanMmMin: null,
+  wingspanMmMax: null,
+  fossilAreas: ['north america'],
+  fossilRegion: 'Morrison Formation',
+  discoveredYear: null,
+  namedBy: null,
+  extinctionYear: null,
+  unknownFacts: [],
+  profile: null,
+  sourceUrl: null,
+  factSources: [],
+  thumbnailUrl: null,
+  thumbnail: null,
+  thumbnailFocusX: null,
+  thumbnailFocusY: null,
+  status: 'approved',
+  submittedBy: 'admin',
+  reviewedAt: null,
+  reviewNote: null,
+  createdAt: '',
+  updatedAt: '',
+} as Dinosaur;
+
+const storedPhoto = {
+  id: 1,
+  dinosaurId: 42,
+  kind: 'unspecified',
+  url: 'https://example.com/a.jpg',
+  caption: null,
+  attribution: null,
+  sourcePageUrl: null,
+  licenseName: null,
+  licenseUrl: null,
+  focusX: null,
+  focusY: null,
+  media: null,
+  sortOrder: 0,
+  createdAt: '',
+} as DinosaurImage;
+
+async function openForEditing(images: Observable<DinosaurImage[]>) {
+  const { fixture, update } = setup('admin', undefined, undefined, storedAnimal);
+  vi.mocked(TestBed.inject(DinosaurService).getImages).mockReturnValue(images);
+  vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  fixture.componentRef.setInput('id', '42');
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return { fixture, update };
 }
 
 type FormHarness = {
@@ -297,49 +367,7 @@ describe('DinosaurForm features', () => {
   });
 
   it('saves a removed existing measurement as empty and not Unknown', async () => {
-    const existing = {
-      id: 42,
-      commonName: 'Stegosaurus',
-      scientificName: 'Stegosaurus stenops',
-      nameMeaning: null,
-      clade: 'Dinosauria',
-      family: 'Stegosauridae',
-      group: 'dinosaur',
-      period: 'Jurassic',
-      periodStage: null,
-      livedMyaMin: null,
-      livedMyaMax: null,
-      diet: 'herbivore',
-      locomotion: 'quadrupedal',
-      lengthMmMin: 9000,
-      lengthMmMax: 11000,
-      heightMmMin: null,
-      heightMmMax: null,
-      weightGramsMin: null,
-      weightGramsMax: null,
-      wingspanMmMin: null,
-      wingspanMmMax: null,
-      fossilAreas: ['north america'],
-      fossilRegion: 'Morrison Formation',
-      discoveredYear: null,
-      namedBy: null,
-      extinctionYear: null,
-      unknownFacts: [],
-      profile: null,
-      sourceUrl: null,
-      factSources: [],
-      thumbnailUrl: null,
-      thumbnail: null,
-      thumbnailFocusX: null,
-      thumbnailFocusY: null,
-      status: 'approved',
-      submittedBy: 'admin',
-      reviewedAt: null,
-      reviewNote: null,
-      createdAt: '',
-      updatedAt: '',
-    } as Dinosaur;
-    const { fixture, update } = setup('admin', undefined, undefined, existing);
+    const { fixture, update } = setup('admin', undefined, undefined, storedAnimal);
     fixture.componentRef.setInput('id', '42');
     await fixture.whenStable();
     fixture.detectChanges();
@@ -521,5 +549,71 @@ describe('DinosaurForm features', () => {
     form.moveImage(1, 0);
     expect(images.at(0).get('url')?.value).toBe('https://example.com/b.jpg');
     expect(images.at(1).get('url')?.value).toBe('https://example.com/a.jpg');
+  });
+
+  it('blocks saving when the animal or its photos fail to load', async () => {
+    const { fixture, update } = await openForEditing(throwError(() => new Error('offline')));
+    const save = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    harness(fixture).submit();
+    await fixture.whenStable();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(save.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain("Couldn't load the photos");
+
+    vi.mocked(TestBed.inject(DinosaurService).getImages).mockReturnValue(of([]));
+    fixture.componentRef.setInput('id', '43');
+    await fixture.whenStable();
+    expect(save.disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain("Couldn't load the photos");
+
+    vi.mocked(TestBed.inject(DinosaurService).getById).mockReturnValue(
+      throwError(() => new Error('offline')),
+    );
+    fixture.componentRef.setInput('id', '44');
+    await fixture.whenStable();
+    harness(fixture).submit();
+    expect(update).not.toHaveBeenCalled();
+    expect(save.disabled).toBe(true);
+  });
+
+  it('saves an animal that has no photos', async () => {
+    const { fixture, update } = await openForEditing(of([]));
+    harness(fixture).submit();
+    expect(update).toHaveBeenCalledWith(42, expect.objectContaining({ images: [] }));
+  });
+
+  it('keeps a stored photo without a focus point unset when saving', async () => {
+    const { fixture, update } = await openForEditing(of([storedPhoto]));
+    harness(fixture).submit();
+    expect(update).toHaveBeenCalledWith(
+      42,
+      expect.objectContaining({
+        images: [expect.objectContaining({ url: storedPhoto.url, focusX: null, focusY: null })],
+      }),
+    );
+  });
+
+  it('requires a focus point for a new photo and both values for a stored one', async () => {
+    const { fixture, update } = await openForEditing(of([storedPhoto]));
+    const form = harness(fixture);
+    const images = form.form.controls.images;
+    form.addImage();
+    images.at(1).patchValue({ url: 'https://example.com/b.jpg' });
+    form.submit();
+    expect(update).not.toHaveBeenCalled();
+
+    images.removeAt(1);
+    images.at(0).patchValue({ focusX: '50' });
+    form.submit();
+    expect(update).not.toHaveBeenCalled();
+
+    images.at(0).patchValue({ focusY: '40' });
+    form.submit();
+    expect(update).toHaveBeenCalledWith(
+      42,
+      expect.objectContaining({ images: [expect.objectContaining({ focusX: 50, focusY: 40 })] }),
+    );
   });
 });

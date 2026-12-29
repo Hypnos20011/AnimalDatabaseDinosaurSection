@@ -84,6 +84,7 @@ export function validateDinosaurForm(
   fossilAreas: readonly string[],
   unknownFacts: readonly string[],
   role: AdminRole,
+  storedImageUrls: ReadonlySet<string> = new Set(),
 ): DinosaurFormErrors {
   const errors: DinosaurFormErrors = {};
   if (!value.commonName.trim()) errors.commonName = 'Common name is required.';
@@ -152,7 +153,7 @@ export function validateDinosaurForm(
   const filledImages = value.images.filter((image) => image.url.trim());
   if (filledImages.length > 10) errors.images = 'An extinct animal can have at most 10 photos.';
   for (const image of filledImages) {
-    const problem = imageError(image);
+    const problem = imageError(image, storedImageUrls.has(image.url.trim()));
     if (problem) {
       errors.images = problem;
       break;
@@ -282,16 +283,19 @@ function measureError(
   return undefined;
 }
 
-function imageError(image: ImageDraft): string | undefined {
+function imageError(image: ImageDraft, stored: boolean): string | undefined {
   const url = image.url.trim();
   if (url.includes('://') && !isHttps(url)) return 'Image link: use an https:// image link.';
   const focusX = image.focusX.trim();
   const focusY = image.focusY.trim();
-  if (!focusX || !focusY) return 'Photo focus point: set both values between 0 and 100.';
-  const x = Number(focusX);
-  const y = Number(focusY);
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 100 || y < 0 || y > 100) {
-    return 'Photo focus point: set both values between 0 and 100.';
+  const focusMissing = !focusX && !focusY;
+  if (!stored || !focusMissing) {
+    if (!focusX || !focusY) return 'Photo focus point: set both values between 0 and 100.';
+    const x = Number(focusX);
+    const y = Number(focusY);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 100 || y < 0 || y > 100) {
+      return 'Photo focus point: set both values between 0 and 100.';
+    }
   }
   if (!['male', 'female', 'baby', 'unspecified'].includes(image.kind))
     return 'Choose a photo kind.';
@@ -313,8 +317,8 @@ function toImage(image: ImageDraft): NewDinosaurImage {
     sourcePageUrl: emptyToNull(image.sourcePageUrl),
     licenseName: emptyToNull(image.licenseName),
     licenseUrl: emptyToNull(image.licenseUrl),
-    focusX: Number(image.focusX),
-    focusY: Number(image.focusY),
+    focusX: parseNumber(image.focusX),
+    focusY: parseNumber(image.focusY),
   };
 }
 
