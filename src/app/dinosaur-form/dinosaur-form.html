@@ -627,7 +627,11 @@
     }
 
     <div class="actions sticky-save-bar" role="group" aria-label="Form actions">
-      <button type="submit" class="btn btn-primary" [disabled]="saving() || loading()">
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="saving() || loading() || loadFailed()"
+      >
         {{ saving() ? 'Saving...' : editing() ? 'Save extinct animal' : 'Add extinct animal' }}
       </button>
       <a class="btn btn-secondary" routerLink="/">Cancel</a>
