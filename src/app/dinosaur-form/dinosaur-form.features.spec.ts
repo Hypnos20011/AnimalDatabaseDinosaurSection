@@ -1,5 +1,5 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
@@ -179,6 +179,8 @@ type FormHarness = {
   toggleUnknown(fact: string): void;
   unknownSelected(fact: string): boolean;
   submit(): void;
+  submittedPending: WritableSignal<Dinosaur | null>;
+  addAnother(): void;
   addImage(): void;
   moveImage(from: number, to: number): void;
   form: DinosaurForm['form'];
@@ -483,6 +485,28 @@ describe('DinosaurForm features', () => {
     const testerSetup = setup('tester');
     await testerSetup.fixture.whenStable();
     expect(testerSetup.fixture.nativeElement.textContent).not.toContain('Redraft text');
+  });
+
+  it('opens a new form when adding another after editing a pending animal', async () => {
+    const { fixture } = setup('admin');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('id', '42');
+    const form = harness(fixture);
+    form.submittedPending.set({ id: 42, commonName: 'Dodo', status: 'pending' } as Dinosaur);
+    form.addAnother();
+    expect(navigate).toHaveBeenCalledWith(['/new']);
+  });
+
+  it('resets the form in place when adding another after a new submission', async () => {
+    const { fixture } = setup('admin');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const form = harness(fixture);
+    form.form.patchValue({ commonName: 'Dodo' });
+    form.submittedPending.set({ id: 42, commonName: 'Dodo', status: 'pending' } as Dinosaur);
+    form.addAnother();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(form.submittedPending()).toBeNull();
+    expect(form.form.controls.commonName.value).toBe('');
   });
 
   it('keeps the entered form when save is rejected as a duplicate scientific name', async () => {

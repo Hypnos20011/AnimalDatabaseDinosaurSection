@@ -634,6 +634,10 @@ export class DinosaurForm {
   }
 
   protected addAnother(): void {
+    if (this.editing()) {
+      this.router.navigate(['/new']);
+      return;
+    }
     this.submittedPending.set(null);
     this.submitted.set(false);
     this.errors.set({});
